@@ -144,23 +144,29 @@ def distance_field(free, cost, direction, goals):
 	return np.array(d).reshape(ny, nx)
 
 
-def _gradient(d, axis):
-	forward = np.full(d.shape, np.nan)
-	backward = np.full(d.shape, np.nan)
-	with np.errstate(invalid="ignore"):
-		difference = np.diff(d, axis=axis) / GRID_STEP
-	head = [slice(None)] * 2
-	tail = [slice(None)] * 2
-	head[axis], tail[axis] = slice(None, -1), slice(1, None)
-	forward[tuple(head)] = difference
-	backward[tuple(tail)] = difference
-	valid_f, valid_b = np.isfinite(forward), np.isfinite(backward)
-	count = valid_f.astype(int) + valid_b
-	total = np.where(valid_f, forward, 0.0) + np.where(valid_b, backward, 0.0)
-	with np.errstate(invalid="ignore", divide="ignore"):
-		gradient = np.where(count > 0, total / count, np.nan)
-	gradient[~np.isfinite(d)] = np.nan
-	return gradient
+def _steepest_descent(d, free, sense):
+	ny, nx = d.shape
+	out = np.zeros((ny, nx, 2))
+	for i in range(ny):
+		for j in range(nx):
+			if not free[i, j] or not math.isfinite(d[i, j]):
+				continue
+			best_gain, best_vec = 0.0, None
+			for di, dj, length, crossed in MOVES:
+				a, b = i + di, j + dj
+				if not (0 <= a < ny and 0 <= b < nx) or not free[a, b] or not math.isfinite(d[a, b]):
+					continue
+				if any(not free[i + ci, j + cj] for ci, cj in crossed):
+					continue
+				if any(dj * sense[c][0] + di * sense[c][1] < -1e-9 for c in ((i, j), (a, b))):
+					continue
+				gain = (d[i, j] - d[a, b]) / length
+				if gain > best_gain:
+					best_gain, best_vec = gain, (dj, di)
+			if best_vec is not None:
+				norm = math.hypot(*best_vec)
+				out[i, j] = (best_vec[0] / norm, best_vec[1] / norm)
+	return out
 
 
 class DistanceField:
@@ -171,8 +177,7 @@ class DistanceField:
 		inside = [p for p in goal_points if self.free[self.cell(p)]]
 		goals = {self._free_cell_near(point): 0.0 for point in inside or goal_points}
 		self.d = distance_field(self.free, self.cost, obstacles.direction, goals)
-		self.gx = _gradient(self.d, axis=1)
-		self.gy = _gradient(self.d, axis=0)
+		self.steepest = _steepest_descent(self.d, self.free, obstacles.direction)
 
 	def _center(self, cell):
 		return (cell[1] + 0.5) * GRID_STEP, (cell[0] + 0.5) * GRID_STEP
@@ -219,6 +224,8 @@ class DistanceField:
 		return best
 
 	def value(self, point):
+		if self.d[self.cell(point)] == 0.0:
+			return 0.0
 		value = self._interpolate(self.d, point)
 		if math.isnan(value):
 			best = self._nearest_reached(point)
@@ -226,11 +233,10 @@ class DistanceField:
 		return value
 
 	def direction(self, point):
-		gx, gy = self._interpolate(self.gx, point), self._interpolate(self.gy, point)
-		gradient = np.array([0.0 if math.isnan(gx) else gx, 0.0 if math.isnan(gy) else gy])
-		norm = float(np.linalg.norm(gradient))
+		vec = self.steepest[self.cell(point)]
+		norm = float(np.linalg.norm(vec))
 		if norm > 1e-9:
-			return -gradient / norm
+			return vec / norm
 		best = self._nearest_reached(point)
 		if best is None:
 			return None
