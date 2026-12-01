@@ -2,11 +2,11 @@ import math
 import os
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import solara
 import solara.lab
-from mesa.visualization.utils import force_update, update_counter
 
 from simulation.client import MIN_TURN_SPEED, STATES, signed_angle
 from simulation.model import StoreModel
@@ -17,7 +17,36 @@ from simulation.web_view import (Frame, collision_boxes_svg, distance_focus_svg,
 DEFAULT_CONFIG = "configs/reference.json"
 MANY_CLIENTS = 10
 FRAME_PERIOD = 0.1
+MAX_DURATION = 3600.0
 SPEEDS = {"x0.5": 0.5, "x1": 1.0, "x2": 2.0, "x5": 5.0}
+
+
+@dataclass
+class ClientSnapshot:
+	"""Rendering state of one present client at one precomputed time step."""
+	identifier: str
+	order: int
+	state: str
+	position: tuple
+	heading: tuple
+	profile: dict
+	speed: float
+	wait: float
+	in_contact: bool
+	contact_count: int
+	field: object
+
+	@property
+	def label(self):
+		return STATES[self.state]
+
+
+@dataclass
+class ModelSnapshot:
+	"""Rendering state of the whole store at one precomputed time step."""
+	time: float
+	stocks: dict
+	present: list
 
 
 def _pace(time_step, factor):
@@ -30,6 +59,37 @@ def _create_model(path, distance_mode=False):
 		return StoreModel(path, max_clients=1 if distance_mode else None), None
 	except (OSError, ValueError, KeyError, TypeError) as e:
 		return None, f"{type(e).__name__}: {e}"
+
+
+def _snapshot(model, order):
+	for client in model.clients:
+		order.setdefault(client.identifier, len(order))
+	present = [ClientSnapshot(c.identifier, order[c.identifier], c.state, tuple(c.position),
+							  tuple(c.heading), c.profile, c.speed, c.wait, c.in_contact,
+							  c.contact_count, c.field)
+			  for c in model.present_clients]
+	return ModelSnapshot(model.current_time, dict(model.stocks), present)
+
+
+def _precompute(model):
+	"""Runs the simulation to completion once, keeping a lightweight snapshot of every time
+	step (`frames`) so that playback can move forward and backward without recomputing, plus
+	the exit time, purchase and obstacle contacts of every client that has left (`exits`),
+	indexed by its entry order."""
+	order = {}
+	frames = [_snapshot(model, order)]
+	exits = []
+	seen = set()
+	while model.running and model.current_time < MAX_DURATION:
+		model.step()
+		frames.append(_snapshot(model, order))
+		for client in model.exited_clients:
+			if client.identifier not in seen:
+				seen.add(client.identifier)
+				exits.append((order[client.identifier], client.identifier, client.log[-1][0],
+							 bool(client.items), client.log[-1][0] - client.log[0][0],
+							 client.contact_count))
+	return frames, exits
 
 
 def _collision_boxes(model):
@@ -55,7 +115,7 @@ def _client_svg(client, frame, radius, transition_ms, full_label, labels):
 	v = solara.v
 	x, y = frame.x(client.position[0]), frame.y(client.position[1])
 	color = STATE_COLORS[client.state]
-	heading_x, heading_y = client.heading * radius * 0.85
+	heading_x, heading_y = client.heading[0] * radius * 0.85, client.heading[1] * radius * 0.85
 	children = [
 		v.Html(tag="circle", attributes={"r": radius, "fill": color,
 										 "stroke": "#ff1744" if client.in_contact else "white",
@@ -96,24 +156,23 @@ def HoverZone(name, tag, attributes, hovered):
 	return zone
 
 
-def _followed(model, distance_mode):
+def _followed(current, distance_mode):
 	"""Client suivi par la carte des distances (le seul client, tant qu'il est dans le magasin)."""
-	if not distance_mode or not model.present_clients:
+	if not distance_mode or not current.present:
 		return None
-	client = model.present_clients[0]
+	client = current.present[0]
 	return client if client.field is not None else None
 
 
 @solara.component
-def StoreView(model, transition_ms, collision_boxes, distance_mode, labels):
-	update_counter.get()
+def StoreView(model, current, transition_ms, collision_boxes, distance_mode, labels):
 	frame = solara.use_memo(lambda: Frame(model.config), dependencies=[id(model)])
 	hovered = solara.use_reactive(None)
 	targets = solara.use_memo(lambda: hover_targets(model, frame), dependencies=[id(model)])
 	waves = solara.use_memo(
 		lambda: waves_svg(targets[hovered.value][2](), frame) if hovered.value in targets else "",
 		dependencies=[id(model), hovered.value])
-	followed = _followed(model, distance_mode)
+	followed = _followed(current, distance_mode)
 	view_box = frame.view_box
 	distances = ""
 	if followed is not None:
@@ -122,15 +181,15 @@ def StoreView(model, transition_ms, collision_boxes, distance_mode, labels):
 		distances = (distance_map_svg(followed.field, frame, window)
 					 + distance_focus_svg(followed.field, frame, followed.position))
 		transition_ms = 0
-	stocks = tuple(sorted(model.stocks.items()))
-	background = solara.use_memo(lambda: store_svg(model.config, model.stocks),
+	stocks = tuple(sorted(current.stocks.items()))
+	background = solara.use_memo(lambda: store_svg(model.config, current.stocks),
 								 dependencies=[id(model), stocks])
 	ratio = frame.view_width / frame.view_height
 	layer = "position:absolute;inset:0;width:100%;height:100%"
 
 	few = model.total_clients <= MANY_CLIENTS
 	moving = [_client_svg(client, frame, client.profile["radius"], transition_ms, few, labels)
-			  .key(client.identifier) for client in model.present_clients]
+			  .key(client.identifier) for client in current.present]
 	zones = [HoverZone(name, tag, attributes, hovered).key(name)
 			 for name, (tag, attributes, _) in targets.items()]
 
@@ -148,7 +207,7 @@ def StoreView(model, transition_ms, collision_boxes, distance_mode, labels):
 			solara.HTML(tag="div", style=layer, unsafe_innerHTML=(
 				f'<svg viewBox="{view_box}" style="width:100%;height:100%;display:block">'
 				f"{distances}"
-				f"{trajectories_svg(model, frame) if few else ''}"
+				f"{trajectories_svg(model, frame, current.time) if few else ''}"
 				f"{collision_boxes_svg(model.obstacles, frame) if collision_boxes else ''}</svg>")),
 			solara.v.Html(tag="svg", attributes={"viewBox": view_box},
 						  style_=layer + (";opacity:0.55" if followed is not None else ""),
@@ -175,48 +234,57 @@ def _distance_details(model, client):
 
 
 @solara.component
-def Information(model, distance_mode):
-	update_counter.get()
-	lines = [f"<b>Time:</b> {model.current_time:.1f} s"]
-	followed = _followed(model, distance_mode)
+def Information(model, current, exits, distance_mode):
+	lines = [f"<b>Time:</b> {current.time:.1f} s"]
+	followed = _followed(current, distance_mode)
 	if followed is not None:
 		lines += _distance_details(model, followed)
 	if model.total_clients > MANY_CLIENTS:
-		lines += _summary(model)
-		solara.HTML(tag="div", unsafe_innerHTML="<br>".join(lines),
-					style="line-height:1.8;font-size:14px")
-		return
-	for client in model.clients:
-		if client.state == "exited":
-			lines.append(f"<b>{client.identifier}:</b> left at {client.log[-1][0]:.1f} s")
-		else:
-			lines.append(f"<b>{client.identifier}:</b> {client.label.lower()}, "
-						 f"{client.speed:.1f} m/s")
-		lines.append(f"&nbsp;&nbsp;obstacle contacts: {client.contact_count}")
-	solara.HTML(tag="div", unsafe_innerHTML="<br>".join(lines),
-				style="line-height:1.8;font-size:14px")
+		lines += _summary(current, exits, model.total_clients)
+	else:
+		lines += _details(current, exits)
+	solara.HTML(tag="div", unsafe_innerHTML="<br>".join(lines), style="line-height:1.8;font-size:14px")
 
 
-def _summary(model):
-	present = model.present_clients
-	exited = model.exited_clients
-	lines = [f"<b>Clients entered:</b> {len(model.clients)} / {model.total_clients}",
+def _past_exits(current, exits):
+	return [e for e in exits if e[2] <= current.time]
+
+
+def _details(current, exits):
+	"""Per-client lines for a config with few clients, in the order they entered."""
+	entries = [(c.order, f"<b>{c.identifier}:</b> {c.label.lower()}, {c.speed:.1f} m/s", c.contact_count)
+			   for c in current.present]
+	entries += [(order, f"<b>{identifier}:</b> left at {exit_time:.1f} s", contact_count)
+				for order, identifier, exit_time, items, duration, contact_count
+				in _past_exits(current, exits)]
+	lines = []
+	for _, line, contacts in sorted(entries, key=lambda e: e[0]):
+		lines.append(line)
+		lines.append(f"&nbsp;&nbsp;obstacle contacts: {contacts}")
+	return lines
+
+
+def _summary(current, exits, total_clients):
+	present = current.present
+	past = _past_exits(current, exits)
+	lines = [f"<b>Clients entered:</b> {len(present) + len(past)} / {total_clients}",
 			 f"<b>In the store:</b> {len(present)}"]
 	for state in STATE_COLORS:
 		count = sum(1 for c in present if c.state == state)
 		if count:
 			lines.append(f"&nbsp;&nbsp;<span style='color:{STATE_COLORS[state]}'>&#9679;</span> "
 						 f"{STATES[state].lower()}: {count}")
-	lines.append(f"<b>Left:</b> {len(exited)}")
-	if exited:
-		durations = [c.log[-1][0] - c.log[0][0] for c in exited]
-		with_items = sum(1 for c in exited if c.items)
-		lines.append(f"&nbsp;&nbsp;with purchases: {with_items}, without product: {len(exited) - with_items}")
+	lines.append(f"<b>Left:</b> {len(past)}")
+	if past:
+		durations = [e[4] for e in past]
+		with_items = sum(1 for e in past if e[3])
+		lines.append(f"&nbsp;&nbsp;with purchases: {with_items}, without product: {len(past) - with_items}")
 		lines.append(f"&nbsp;&nbsp;time in store: mean {sum(durations) / len(durations):.1f} s, "
 					 f"max {max(durations):.1f} s")
-	stocks = ", ".join(f"{name.replace('_', ' ')} {n}" for name, n in model.stocks.items())
+	stocks = ", ".join(f"{name.replace('_', ' ')} {n}" for name, n in current.stocks.items())
 	lines.append(f"<b>Stock:</b> {stocks}")
-	lines.append(f"<b>Obstacle contacts:</b> {sum(c.contact_count for c in model.clients)}")
+	contacts = sum(c.contact_count for c in present) + sum(e[5] for e in past)
+	lines.append(f"<b>Obstacle contacts:</b> {contacts}")
 	return lines
 
 
@@ -232,11 +300,36 @@ def Page():
 	playing = solara.use_reactive(False)
 	speed = solara.use_reactive("x1")
 	error = solara.use_reactive(initial_error)
+	frames = solara.use_reactive([])
+	exits = solara.use_reactive([])
+	frame_index = solara.use_reactive(0)
+	computing = solara.use_reactive(False)
 
 	def dark_theme():
 		solara.lab.theme.dark = True
 
 	solara.use_effect(dark_theme, [])
+
+	def start():
+		if initial is not None:
+			precompute(initial)
+
+	solara.use_effect(start, [])
+
+	def precompute(new_model):
+		frames.set([])
+		exits.set([])
+		frame_index.set(0)
+		computing.set(True)
+
+		def run():
+			new_frames, new_exits = _precompute(new_model)
+			frames.set(new_frames)
+			exits.set(new_exits)
+			frame_index.set(len(new_frames) - 1)
+			computing.set(False)
+
+		threading.Thread(target=run, daemon=True).start()
 
 	def load():
 		new, problem = _create_model(path.value, distance_mode.value)
@@ -245,6 +338,7 @@ def Page():
 			model.set(new)
 			collision_boxes.set(_collision_boxes(new))
 			labels.set(_labels(new))
+			precompute(new)
 
 	def watch_config():
 		stop = threading.Event()
@@ -263,21 +357,19 @@ def Page():
 	solara.use_effect(watch_config, [path.value])
 
 	def play():
-		if not playing.value or model.value is None:
+		total = len(frames.value)
+		if not playing.value or total < 2:
 			return None
 		stop = threading.Event()
-		current = model.value
 		factor = SPEEDS[speed.value]
-		period, steps_per_frame = _pace(current.time_step, factor)
+		period, steps_per_frame = _pace(model.value.time_step, factor)
 
 		def loop():
 			next_frame = time.perf_counter()
 			while not stop.is_set():
-				for _ in range(steps_per_frame):
-					if current.running:
-						current.step()
-				force_update()
-				if not current.running:
+				index = min(frame_index.value + steps_per_frame, total - 1)
+				frame_index.set(index)
+				if index >= total - 1:
 					playing.set(False)
 					return
 				next_frame += period
@@ -290,12 +382,17 @@ def Page():
 		threading.Thread(target=loop, daemon=True).start()
 		return stop.set
 
-	solara.use_effect(play, [playing.value, speed.value, id(model.value)])
+	solara.use_effect(play, [playing.value, speed.value, id(frames.value)])
 
-	def one_step():
-		if model.value is not None and model.value.running:
-			model.value.step()
-			force_update()
+	def step_forward():
+		frame_index.set(min(frame_index.value + 1, len(frames.value) - 1))
+
+	def step_back():
+		frame_index.set(max(frame_index.value - 1, 0))
+
+	def seek(index):
+		playing.set(False)
+		frame_index.set(index)
 
 	def restart():
 		playing.set(False)
@@ -305,7 +402,10 @@ def Page():
 		distance_mode.set(enabled)
 		restart()
 
-	finished = model.value is None or not model.value.running
+	ready = len(frames.value) > 0 and not computing.value
+	current = frames.value[frame_index.value] if ready else None
+	at_start = not ready or frame_index.value <= 0
+	at_end = not ready or frame_index.value >= len(frames.value) - 1
 	time_step = model.value.time_step if model.value is not None else FRAME_PERIOD
 	transition_ms = round(_pace(time_step, SPEEDS[speed.value])[0] * 1000)
 
@@ -325,10 +425,17 @@ def Page():
 					solara.Button("Pause" if playing.value else "Play",
 								  icon_name="mdi-pause" if playing.value else "mdi-play",
 								  on_click=lambda: playing.set(not playing.value),
-								  disabled=finished, color="primary")
-					solara.Button("Step", icon_name="mdi-step-forward", on_click=one_step,
-								  disabled=playing.value or finished)
+								  disabled=at_end or not ready, color="primary")
+					solara.Button("Back", icon_name="mdi-step-backward", on_click=step_back,
+								  disabled=playing.value or at_start)
+					solara.Button("Step", icon_name="mdi-step-forward", on_click=step_forward,
+								  disabled=playing.value or at_end)
 					solara.Button("Restart", icon_name="mdi-restart", on_click=restart)
+				if computing.value:
+					solara.Text("Computing the simulation…")
+				elif ready:
+					solara.SliderInt("Time", value=frame_index.value, min=0,
+									 max=len(frames.value) - 1, on_value=seek)
 				solara.Text("Playback speed")
 				solara.ToggleButtonsSingle(value=speed, values=list(SPEEDS))
 			with solara.Card("Configuration"):
@@ -340,8 +447,8 @@ def Page():
 				with solara.CardActions():
 					solara.Button("Load", on_click=restart, text=True)
 			with solara.Card("Information"):
-				if model.value is not None:
-					Information(model.value, distance_mode.value)
+				if current is not None:
+					Information(model.value, current, exits.value, distance_mode.value)
 		with solara.Column():
 			if error.value and model.value is None:
 				solara.Error(f"Invalid configuration: {error.value}. Fix the file, "
@@ -349,5 +456,6 @@ def Page():
 			elif error.value:
 				solara.Error(f"Invalid configuration, the last valid store is still shown. "
 							 f"{error.value}")
-			if model.value is not None:
-				StoreView(model.value, transition_ms, collision_boxes.value, distance_mode.value, labels.value)
+			if current is not None:
+				StoreView(model.value, current, transition_ms, collision_boxes.value,
+						 distance_mode.value, labels.value)
