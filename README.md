@@ -70,6 +70,10 @@ Le site est sur http://localhost:8765 (`--port` pour en changer). Il redemarre t
 quand on modifie le code (`app.py` ou `simulation/`), et la page se recharge toute seule
 quand on enregistre le fichier de configuration.
 
+Avec `--precompute`, la simulation tourne en entier avant l'affichage, avec un curseur
+temporel et un retour en arriere ; sans l'option (par defaut), la lecture est en direct,
+pas a pas, sans curseur ni retour en arriere.
+
 Simuler les clients jusqu'a leur sortie et exporter les figures du rapport (trajectoire
 coloree par la vitesse, et vitesse en fonction du temps) :
 

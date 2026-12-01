@@ -22,10 +22,15 @@ def port_in_use(port):
 def main():
 	parser = argparse.ArgumentParser(description="Starts the website and restarts it whenever the code changes.")
 	parser.add_argument("--port", type=int, default=8765, help="website port (default: 8765)")
+	parser.add_argument("--precompute", action="store_true",
+						help="simulate to completion before displaying, with a time slider and "
+							 "back/step (default: live playback, step by step, no slider)")
 	args = parser.parse_args()
 	if port_in_use(args.port):
 		sys.exit(f"Port {args.port} is already in use: another server is probably running. "
 				 f"Stop it, or pick another port with --port.")
+	if args.precompute:
+		os.environ["STORE_PRECOMPUTE"] = "1"
 	os.chdir(ROOT)
 	print(f"Website on http://localhost:{args.port}, restarts automatically when the code changes.")
 	run_process(*WATCHED, target=solara_command(args.port), target_type="command",
