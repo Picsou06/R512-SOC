@@ -74,10 +74,6 @@ coloree par la vitesse, et vitesse en fonction du temps) :
 
 Afficher la configuration de reference dans une fenetre interactive :
 
-```powershell
-.venv\Scripts\python run.py
-```
-
 Afficher une autre configuration et exporter l'image au lieu d'ouvrir une fenetre :
 
 ```powershell
