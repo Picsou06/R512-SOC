@@ -53,10 +53,10 @@ Entrée progressive, stock, caisses et sortie sont déjà codés. Il reste à le
 
 ## M4 : les indicateurs et la comparaison (23 au 29 novembre)
 
-| Fait | N° | 0Sous-étape                                                                                                                    | Responsable | Dates         |
+| Fait | N° | Sous-étape                                                                                                                    | Responsable | Dates         |
 | ---- | --- | ------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------- |
 | ☐   | 4.1 | Coder le script qui génère les variantes de configuration : largeur des allées, position de la ressource, nombre de passages | Clément    | 23 au 24 nov. |
-| ☐   | 4.2 | Collecter les indicateurs au cours du temps : contacts, densité, débit, clients présents                                     | Thomas      | 23 au 25 nov. |
+| ☒   | 4.2 | Collecter les indicateurs au cours du temps : contacts, densité, débit, clients présents                                     | Thomas      | 23 au 25 nov. |
 | ☒   | 4.3 | Coder les simulations répétées avec plusieurs graines et l'agrégation des résultats                                        | Evan        | 23 au 25 nov. |
 | ☒   | 4.4 | Coder les courbes d'indicateurs, avec axes, unités, légende et paramètres                                                    | Thomas      | 25 au 27 nov. |
 | ☐   | 4.5 | Coder les instantanés du magasin à des instants choisis                                                                       | Clément    | 25 au 26 nov. |
@@ -69,7 +69,7 @@ Entrée progressive, stock, caisses et sortie sont déjà codés. Il reste à le
 | ---- | --- | ---------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
 | ☐   | V.1 | Remplir le tableau des unités et des ordres de grandeur à partir de la référence                       | Clément    | 30 nov. au 1er déc. |
 | ☐   | V.2 | Rassembler les courbes de diagramme fondamental de la littérature, avec leurs références                | Clément    | 30 nov. au 2 déc.   |
-| ☐   | V.3 | Mesurer les invariants sur une simulation complète et relever les écarts                                 | Thomas      | 30 nov. au 1er déc. |
+| ☒   | V.3 | Mesurer les invariants sur une simulation complète et relever les écarts                                 | Thomas      | 30 nov. au 1er déc. |
 | ☐   | V.4 | Construire le cas de l'allée et tracer le diagramme fondamental face à la littérature                   | Thomas      | 2 au 4 déc.         |
 | ☐   | V.5 | Refaire la comparaison avec le pas de temps divisé par 2 et par 4, et avec plus de clients, puis conclure | Evan        | 3 au 6 déc.         |
 | ☐   | V.6 | Rédiger le bilan de la validation, sans oublier les invariants qui ne s'appliquent pas                    | Thomas      | 5 au 6 déc.         |
