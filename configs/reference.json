@@ -79,7 +79,7 @@
 	"clients": [],
 
 	"client_flow": {
-		"count": 300,
+		"count": 200,
 		"interval": 1.5,
 		"products": ["TOILET_PAPER", ["POKEMON", "AIR_CONDITIONER"]]
 	}

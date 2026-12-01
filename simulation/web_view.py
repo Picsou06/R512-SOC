@@ -119,17 +119,27 @@ def store_svg(config, stocks):
 	return "".join(parts)
 
 
-def trajectories_svg(model, frame):
+def trajectories_svg(model, frame, time):
 	parts = []
 	for client in model.clients:
-		if len(client.trajectory) < 2:
+		points = [p for p in client.trajectory if p[0] <= time]
+		if len(points) < 2:
 			continue
-		points = client.trajectory[::2] + client.trajectory[-1:]
+		points = points[::2] + points[-1:]
 		trace = "M " + " L ".join(f"{frame.x(p[1])} {frame.y(p[2])}" for p in points)
-		color = STATE_COLORS.get(client.state, "#888888")
+		color = STATE_COLORS.get(_state_at(client, time), "#888888")
 		parts.append(f'<path d="{trace}" fill="none" stroke="{color}" stroke-width="0.1" '
 					 f'stroke-opacity="0.7" stroke-linejoin="round" stroke-dasharray="0.25 0.15"/>')
 	return "".join(parts)
+
+
+def _state_at(client, time):
+	state = client.log[0][1]
+	for t, s in client.log:
+		if t > time:
+			break
+		state = s
+	return state
 
 
 def distance_window(frame, point):
