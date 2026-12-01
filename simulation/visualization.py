@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -38,7 +39,7 @@ STATE_COLORS = {
 }
 
 
-def draw_store(config, ax=None):
+def draw_store(config, ax=None, header=True):
 	if ax is None:
 		_, ax = plt.subplots(figsize=(11, 9))
 
@@ -95,6 +96,8 @@ def draw_store(config, ax=None):
 	for side in ("left", "bottom"):
 		ax.spines[side].set_color("#b0b8bf")
 
+	if not header:
+		return ax
 	open_checkouts = sum(c["open"] for c in config.get("checkouts", []))
 	shelf_count = sum(w["type"] == "shelf" for w in config["walls"])
 	ax.set_title(f"Store “{config['name']}”", loc="left", fontsize=15,
@@ -302,4 +305,75 @@ def speed_figure(model):
 	ax.set_title(f"Speed of {model.clients[0].identifier} over time (time step {model.time_step} s)",
 				 loc="left", fontsize=11, color=TEXT)
 	fig.tight_layout()
+	return fig
+
+
+def clients_at(model, time):
+	clients = []
+	for client in model.clients:
+		trace = client.trajectory
+		if trace[0][0] > time + 1e-9:
+			continue
+		state = None
+		for moment, event in client.log:
+			if moment > time + 1e-9:
+				break
+			if event in STATE_COLORS or event == "exited":
+				state = event
+		if state in (None, "exited"):
+			continue
+		times = [point[0] for point in trace]
+		_, x, y, speed = trace[max(0, int(np.searchsorted(times, time + 1e-9)) - 1)]
+		clients.append((client, x, y, state))
+	return clients
+
+
+def stocks_at(model, time):
+	stocks = {r["id"]: r["stock"] for r in model.config["resources"]}
+	for client in model.clients:
+		picks = [moment for moment, event in client.log if event == "picking"]
+		for moment, product in zip(picks, client.basket):
+			if moment <= time + 1e-9:
+				stocks[product] -= 1
+	return stocks
+
+
+def draw_snapshot(model, time, ax):
+	config = {**model.config, "resources": [{**r, "stock": stock} for r, stock in
+											zip(model.config["resources"], stocks_at(model, time).values())]}
+	draw_store(config, ax, header=False)
+	clients = clients_at(model, time)
+	for client, x, y, state in clients:
+		ax.add_patch(Circle((x, y), client.profile["radius"], facecolor=STATE_COLORS[state],
+							edgecolor="white", linewidth=0.6, zorder=9))
+	queuing = sum(state in ("queuing", "paying") for *_, state in clients)
+	left = sum(1 for c in model.clients for moment, event in c.log
+			   if event == "exited" and moment <= time + 1e-9)
+	ax.set_title(f"t = {time:g} s", loc="left", fontsize=13, fontweight="bold", color=TEXT, pad=20)
+	ax.text(0, 1.01, f"{len(clients)} clients present · {queuing} in a checkout line · {left} left",
+			transform=ax.transAxes, fontsize=9.5, color="#6b7780")
+	return ax
+
+
+def snapshot_figure(model, times, columns=2):
+	from simulation.indicators import parameters_text
+
+	times = list(times)
+	rows = math.ceil(len(times) / columns)
+	columns = min(columns, len(times))
+	fig, axes = plt.subplots(rows, columns, figsize=(8.5 * columns, 7.4 * rows), squeeze=False)
+	for ax, time in zip(axes.flat, times):
+		draw_snapshot(model, time, ax)
+	for ax in axes.flat[len(times):]:
+		ax.axis("off")
+	handles = [Line2D([], [], marker="o", markersize=9, color=STATE_COLORS[state], linestyle="none",
+					  label=STATES[state]) for state in STATE_COLORS]
+	handles += _legend(model.config)
+	fig.legend(handles=handles, loc="lower center", ncol=min(len(handles), 8), frameon=False,
+			   fontsize=9, bbox_to_anchor=(0.5, 0.035), labelcolor=TEXT)
+	fig.suptitle(f"Snapshots of the store, config “{model.config['name']}” (client disc = its "
+				 f"radius, color = what it is doing)", x=0.01, ha="left", fontsize=14,
+				 fontweight="bold", color=TEXT)
+	fig.text(0.01, 0.005, parameters_text(model), fontsize=8, color="#6b7780", va="bottom")
+	fig.tight_layout(rect=(0, 0.08, 1, 0.97))
 	return fig

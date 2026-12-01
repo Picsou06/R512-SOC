@@ -22,10 +22,12 @@ Le detail des objectifs, de la problematique et du perimetre fonctionnel se trou
 │   ├── contact_model.md         # Modele de contact et correction des positions (M2)
 │   ├── files_caisses.md         # Choix de la caisse et controle des files (M2)
 │   ├── resultats_m3.md          # Resultats des simulations selon le stock et le rythme d'entree (M3)
+│   ├── resultats_m4.md          # Variantes de la reference et rangement des resultats (M4)
 │   └── figures/                 # Figures citees dans la documentation
 ├── configs/
 │   ├── reference.json           # Configuration de reference
-│   └── tests/                   # Cas de test de M2 (face a face, passage etroit, file en caisse, deux caisses)
+│   ├── tests/                   # Cas de test de M2 (face a face, passage etroit, file en caisse, deux caisses)
+│   └── variants/                # Variantes de la reference generees par variants.py (M4)
 ├── simulation/
 │   ├── config.py                # Chargement / validation / duplication des configs JSON
 │   ├── geometry.py              # Obstacles, carte des distances, contraintes de non-penetration
@@ -43,6 +45,9 @@ Le detail des objectifs, de la problematique et du perimetre fonctionnel se trou
 ├── check_invariants.py          # Controles automatiques du scenario complet (stock, caisses, sortie)
 ├── aggregate.py                 # Simulations repetees (plusieurs graines) et agregation des indicateurs
 ├── sweep.py                     # Simulations pour plusieurs valeurs de stock et de rythme d'entree
+├── variants.py                  # Variantes de la reference : largeur des allees, rangees de rayons, position de la ressource
+├── compare.py                   # Simulation de la reference et des variantes, resultats et figures dans results/m4
+├── results/m4/                  # Resultats et figures de la comparaison (M4)
 └── requirements.txt
 ```
 
@@ -134,6 +139,29 @@ moyenne et ecart-type sur les graines :
 
 ```powershell
 .venv\Scripts\python aggregate.py configs/reference.json --seeds 5
+```
+
+Ajouter des instantanes du magasin a des instants choisis (clients dessines avec leur rayon
+et colores selon ce qu'ils font, stock restant a cet instant) :
+
+```powershell
+.venv\Scripts\python run.py --simulate --snapshots 30 130 250 400 --output outputs/reference.png
+```
+
+Generer les variantes de la reference ou un seul parametre change (largeur des allees,
+nombre de rangees de rayons donc d'allees transversales, position de la ressource limitee)
+dans `configs/variants/` :
+
+```powershell
+.venv\Scripts\python variants.py --aisle-widths 1.5 2.5 3 --shelf-rows 1 3 4
+```
+
+Simuler la reference et toutes les variantes avec plusieurs graines (invariants controles a
+chaque pas), puis ranger les resultats et les figures dans `results/m4/` (voir
+[`doc/resultats_m4.md`](doc/resultats_m4.md)) :
+
+```powershell
+.venv\Scripts\python compare.py --seeds 5
 ```
 
 ### Creer une variante de configuration

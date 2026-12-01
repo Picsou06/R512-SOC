@@ -1,0 +1,334 @@
+{
+	"name": "reference_aisle_2.5",
+	"parameters": {
+		"time_step": 0.1,
+		"ball_radius": 0.25,
+		"checkout_distance": 0.6,
+		"payment_base_time": 5.0,
+		"payment_time_per_item": 2.0
+	},
+	"display": {
+		"collision_boxes": true
+	},
+	"client_behavior": {
+		"deceleration": 2.0,
+		"lateral_acceleration": 2.0,
+		"pick_time": 3.0,
+		"profiles": [
+			{
+				"name": "hurried",
+				"weight": 0.25,
+				"radius": 0.22,
+				"max_speed": 1.7,
+				"acceleration": 1.4
+			},
+			{
+				"name": "normal",
+				"weight": 0.5,
+				"radius": 0.25,
+				"max_speed": 1.3,
+				"acceleration": 1.0
+			},
+			{
+				"name": "cautious",
+				"weight": 0.25,
+				"radius": 0.28,
+				"max_speed": 1.0,
+				"acceleration": 0.8
+			}
+		]
+	},
+	"store": {
+		"width": 30.0,
+		"height": 24.0
+	},
+	"doors": [
+		{
+			"name": "left_bay",
+			"type": "entrance",
+			"wall": "bottom",
+			"x": 5.0,
+			"y": 0.0,
+			"width": 3.0
+		},
+		{
+			"name": "right_bay",
+			"type": "exit",
+			"wall": "bottom",
+			"x": 22.0,
+			"y": 0.0,
+			"width": 3.0
+		}
+	],
+	"checkouts": [
+		{
+			"id": "checkout_1",
+			"x": 9.6,
+			"y": 3.0,
+			"width": 0.8,
+			"height": 2.0,
+			"open": true
+		},
+		{
+			"id": "checkout_2",
+			"x": 11.6,
+			"y": 3.0,
+			"width": 0.8,
+			"height": 2.0,
+			"open": false
+		},
+		{
+			"id": "checkout_3",
+			"x": 13.6,
+			"y": 3.0,
+			"width": 0.8,
+			"height": 2.0,
+			"open": true
+		},
+		{
+			"id": "checkout_4",
+			"x": 15.6,
+			"y": 3.0,
+			"width": 0.8,
+			"height": 2.0,
+			"open": true
+		},
+		{
+			"id": "checkout_5",
+			"x": 17.6,
+			"y": 3.0,
+			"width": 0.8,
+			"height": 2.0,
+			"open": true
+		},
+		{
+			"id": "checkout_6",
+			"x": 19.6,
+			"y": 3.0,
+			"width": 0.8,
+			"height": 2.0,
+			"open": true
+		}
+	],
+	"walls": [
+		{
+			"id": "shelf_1",
+			"type": "shelf",
+			"x": 5.75,
+			"y": 7.75,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_2",
+			"type": "shelf",
+			"x": 5.75,
+			"y": 15.25,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_3",
+			"type": "shelf",
+			"x": 9.25,
+			"y": 7.75,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_4",
+			"type": "shelf",
+			"x": 9.25,
+			"y": 15.25,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_5",
+			"type": "shelf",
+			"x": 12.75,
+			"y": 7.75,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_6",
+			"type": "shelf",
+			"x": 12.75,
+			"y": 15.25,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_7",
+			"type": "shelf",
+			"x": 16.25,
+			"y": 7.75,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_8",
+			"type": "shelf",
+			"x": 16.25,
+			"y": 15.25,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_9",
+			"type": "shelf",
+			"x": 19.75,
+			"y": 7.75,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_10",
+			"type": "shelf",
+			"x": 19.75,
+			"y": 15.25,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_11",
+			"type": "shelf",
+			"x": 23.25,
+			"y": 7.75,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "shelf_12",
+			"type": "shelf",
+			"x": 23.25,
+			"y": 15.25,
+			"width": 1.0,
+			"height": 5.0
+		},
+		{
+			"id": "entrance_wall",
+			"type": "wall",
+			"x": 8.1,
+			"y": 0.0,
+			"width": 0.3,
+			"height": 5.0
+		},
+		{
+			"id": "right_wall",
+			"type": "wall",
+			"x": 21.6,
+			"y": 4.7,
+			"width": 8.4,
+			"height": 0.3
+		},
+		{
+			"id": "checkout_lane_1",
+			"type": "one_way",
+			"direction": "down",
+			"x": 8.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "checkout_lane_2",
+			"type": "one_way",
+			"direction": "down",
+			"x": 10.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "checkout_lane_3",
+			"type": "one_way",
+			"direction": "down",
+			"x": 12.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "checkout_lane_4",
+			"type": "one_way",
+			"direction": "down",
+			"x": 14.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "checkout_lane_5",
+			"type": "one_way",
+			"direction": "down",
+			"x": 16.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "checkout_lane_6",
+			"type": "one_way",
+			"direction": "down",
+			"x": 18.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "no_purchase_lane",
+			"type": "one_way",
+			"direction": "down",
+			"x": 20.4,
+			"y": 3.0,
+			"width": 1.2,
+			"height": 2.0
+		},
+		{
+			"id": "tp_aisle",
+			"type": "one_way",
+			"direction": "up",
+			"x": 6.75,
+			"y": 15.25,
+			"width": 2.5,
+			"height": 5.0
+		}
+	],
+	"resources": [
+		{
+			"id": "TOILET_PAPER",
+			"shelf": "shelf_2",
+			"x": 6.75,
+			"y": 17.75,
+			"stock": 50
+		},
+		{
+			"id": "POKEMON",
+			"shelf": "shelf_6",
+			"x": 13.75,
+			"y": 17.75,
+			"stock": 47
+		},
+		{
+			"id": "AIR_CONDITIONER",
+			"shelf": "shelf_11",
+			"x": 23.25,
+			"y": 10.25,
+			"stock": 23
+		}
+	],
+	"clients": [],
+	"client_flow": {
+		"count": 300,
+		"interval": 1.5,
+		"products": [
+			"TOILET_PAPER",
+			[
+				"POKEMON",
+				"AIR_CONDITIONER"
+			]
+		]
+	}
+}
