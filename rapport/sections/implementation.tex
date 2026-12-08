@@ -1,0 +1,50 @@
+\chapter{Implémentation}
+\label{chap:implementation}
+
+% Brouillon (R.4, Thomas, 14 au 20 déc.), à relire et compléter (schéma des classes si
+% utile, capture du site de visualisation).
+
+\section{Organisation du code}
+
+Le projet est écrit en Python, avec la bibliothèque d'agents Mesa \cite{mesa_framework}. Un client est un agent
+(\texttt{Client}, \texttt{ContinuousSpaceAgent}) évoluant dans l'espace continu du magasin
+(\texttt{StoreModel}). Le magasin, ses obstacles et les objectifs des clients sont décrits
+dans un fichier de configuration JSON, pour pouvoir changer un paramètre et relancer la
+simulation sans toucher au code.
+
+\section{Vectorisation des calculs entre clients}
+
+Les deux calculs qui comparent chaque client à tous les autres présents (l'évitement
+anticipé et la correction de position) sont vectorisés avec \texttt{numpy} : les positions,
+directions et distances de tous les clients présents sont placées dans des tableaux, et les
+opérations (distance, projection, écartement) sont faites sur l'ensemble des paires à la
+fois plutôt que par une boucle Python client par client. C'est nécessaire dès que plusieurs
+dizaines de clients sont présents en même temps (pic d'affluence), une boucle explicite sur
+toutes les paires devenant trop lente pour simuler plusieurs centaines de secondes en un
+temps raisonnable.
+
+\section{Outils de vérification et de visualisation}
+
+\begin{itemize}
+	\item \texttt{check\_paths.py} : vérifie, depuis plusieurs milliers de départs et
+	d'angles de départ tirés au hasard, qu'un client isolé atteint chaque objectif sans
+	pénétrer un obstacle ni enfreindre un sens unique.
+	\item \texttt{check\_invariants.py} : relance une simulation complète et contrôle à
+	chaque pas de temps les invariants du cahier des charges (voir
+	chapitre~\ref{chap:validation}).
+	\item \texttt{sweep.py} et \texttt{compare.py} : relancent la simulation sur plusieurs
+	configurations et plusieurs graines, pour comparer la configuration de référence à ses
+	variantes (chapitre~\ref{chap:analyse}).
+	\item \texttt{run.py --simulate} : produit les figures fixes du rapport (instantanés,
+	courbes d'indicateurs).
+	\item \texttt{app.py} (bibliothèque Solara) : site de visualisation en direct de la
+	simulation, utilisé pour observer le comportement des clients pendant le
+	développement, avec un mode précalculé pour revenir en arrière dans le temps sans
+	relancer le calcul.
+\end{itemize}
+
+\section{Performance}
+
+% TODO : reprendre les temps de calcul mesurés en cours de développement si utile au
+% rapport (temps de construction d'une carte des distances, durée réelle d'une simulation
+% complète de la référence).

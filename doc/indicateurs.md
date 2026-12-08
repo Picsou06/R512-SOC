@@ -20,19 +20,20 @@ Sous-étapes 4.2 (collecte) et 4.4 (courbes).
 | `max_intensity`     | Plus grand de ces chevauchements                                                           | m         |
 | `density`           | Densité moyenne : clients présents / surface libre (magasin moins murs, rayons et caisses) | clients/m² |
 | `local_density`     | Plus forte densité autour d'un client : clients à moins de 1 m de son centre (lui compris) / π × 1² | clients/m² |
+| `max_pressure`      | Plus fort chevauchement total sur un seul client (somme sur ses contacts), la « pression » qu'il subit | m         |
 
 Les grandeurs dérivées se calculent à partir de ces colonnes, sur une fenêtre glissante
 (`simulation/indicators.py`) :
 
-- fréquence des contacts = somme de `new_contacts` sur la fenêtre / durée de la fenêtre (contacts/s) ;
+- fréquence des contacts = somme de `new_contacts` sur la fenêtre / durée de la fenêtre (contacts/s).
 - intensité moyenne = somme de `total_intensity` / somme de `overlapping_pairs` sur la
   fenêtre, donc une moyenne sur les contacts et non sur les pas de temps, dont la plupart
-  n'en ont aucun (m) ;
+  n'en ont aucun (m).
 - débit à la sortie = augmentation de `exited` sur la fenêtre / durée (clients/min).
 
 La densité moyenne seule ne suffit pas : sur la référence elle ne dépasse pas
-0,08 client/m², alors que la densité locale atteint 1,9 client/m² (6 clients dans un disque
-de 1 m de rayon), devant `TOILET_PAPER` et dans les files de caisse. C'est la densité locale
+0,05 client/m², alors que la densité locale atteint 2,6 clients/m² (8 clients dans un
+disque de 1 m de rayon), devant `TOILET_PAPER` et dans les files de caisse. C'est la densité locale
 qui sert pour comparer les configurations et pour le diagramme fondamental (V.4).
 
 Export pour l'agrégation (4.3, 4.6) : `model.save_series(chemin)` écrit un CSV avec une
@@ -57,16 +58,22 @@ pas de temps, rayon, vitesse, temps de prélèvement et de paiement).
 
 ## Valeurs sur la référence (graine 1)
 
-| Indicateur                        | Valeur                                            |
-| --------------------------------- | ------------------------------------------------- |
-| Clients présents                  | pic de 54 vers 130 s, puis environ 28             |
-| Densité moyenne / locale maximale | 0,08 / 1,9 client/m²                              |
-| Fréquence des contacts            | 4 à 9 nouveaux contacts/s                         |
-| Intensité moyenne des contacts    | 9 à 15 cm avant correction                        |
-| Débit à la sortie                 | jusqu'à 66 clients/min, 40 clients/min en régime établi |
+Mesures reprises le 1er décembre 2026, après le retrait du sens unique de l'allée
+`TOILET_PAPER`, l'ajout de l'évitement différencié par profil et de la recherche d'un
+autre produit en cas de blocage (5.1 et 5.3), puis la correction de 5.1 qui ne met plus à
+l'échelle le rayon de détection par la prudence, seulement la force de réaction (voir
+[`contact_model.md`](contact_model.md)).
 
-À vérifier : le chevauchement maximal avant correction atteint 25 à 26 cm (la moitié du
-diamètre) presque en continu. Ce n'est pas le chevauchement restant (0,001 m après
-correction), mais il est plus grand que ce qu'un client peut parcourir en un pas
-(0,13 m). Il vient probablement de clients qui entrent sur une place déjà occupée près de
-la porte d'entrée, ou de la poussée des clients voisins pendant la correction.
+| Indicateur                         | Valeur                                                               |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| Clients présents                   | pic de 55 vers 132 s, puis diminue (27 vers 250 s)                   |
+| Densité moyenne / locale maximale  | 0,05 / 2,6 clients/m²                                                |
+| Fréquence des contacts             | 3 à 8 nouveaux contacts/s                                            |
+| Intensité moyenne des contacts     | 4 à 7 cm avant correction                                            |
+| Pression maximale (`max_pressure`) | jusqu'à 45 cm cumulés, 14 cm en moyenne pour un client qui en a subi |
+| Débit à la sortie                  | jusqu'à 72 clients/min                                               |
+
+Le chevauchement avant correction atteint un maximum de 30 cm sur cette graine
+(`max_intensity`, voir la figure) : c'est l'intensité du contact que le client « voulait »
+avant que la correction ne l'en empêche, pas le chevauchement restant (moins de 2 cm au pire,
+voir [`validation_invariants.md`](validation_invariants.md)).

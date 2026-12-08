@@ -37,6 +37,7 @@ STATE_COLORS = {
 	"paying": "#2b7bba",
 	"to_exit": "#3aa66a",
 }
+PRESSURE_SCALE = 0.25
 
 
 def draw_store(config, ax=None, header=True):
@@ -323,8 +324,8 @@ def clients_at(model, time):
 		if state in (None, "exited"):
 			continue
 		times = [point[0] for point in trace]
-		_, x, y, speed = trace[max(0, int(np.searchsorted(times, time + 1e-9)) - 1)]
-		clients.append((client, x, y, state))
+		_, x, y, speed, pressure = trace[max(0, int(np.searchsorted(times, time + 1e-9)) - 1)]
+		clients.append((client, x, y, state, pressure))
 	return clients
 
 
@@ -343,16 +344,80 @@ def draw_snapshot(model, time, ax):
 											zip(model.config["resources"], stocks_at(model, time).values())]}
 	draw_store(config, ax, header=False)
 	clients = clients_at(model, time)
-	for client, x, y, state in clients:
+	for client, x, y, state, pressure in clients:
 		ax.add_patch(Circle((x, y), client.profile["radius"], facecolor=STATE_COLORS[state],
 							edgecolor="white", linewidth=0.6, zorder=9))
-	queuing = sum(state in ("queuing", "paying") for *_, state in clients)
+	queuing = sum(state in ("queuing", "paying") for *_, state, _ in clients)
 	left = sum(1 for c in model.clients for moment, event in c.log
 			   if event == "exited" and moment <= time + 1e-9)
 	ax.set_title(f"t = {time:g} s", loc="left", fontsize=13, fontweight="bold", color=TEXT, pad=20)
 	ax.text(0, 1.01, f"{len(clients)} clients present · {queuing} in a checkout line · {left} left",
 			transform=ax.transAxes, fontsize=9.5, color="#6b7780")
 	return ax
+
+
+def draw_pressure_snapshot(model, time, ax):
+	draw_store(model.config, ax, header=False)
+	clients = clients_at(model, time)
+	cmap = plt.get_cmap("inferno_r")
+	for client, x, y, state, pressure in clients:
+		level = min(1.0, pressure / PRESSURE_SCALE)
+		ax.add_patch(Circle((x, y), client.profile["radius"],
+							facecolor=cmap(level) if level > 0 else "#d8dde1",
+							edgecolor="white", linewidth=0.6, zorder=9))
+	in_contact = sum(1 for *_, pressure in clients if pressure > 0)
+	ax.set_title(f"t = {time:g} s", loc="left", fontsize=13, fontweight="bold", color=TEXT, pad=20)
+	ax.text(0, 1.01, f"{len(clients)} clients present · {in_contact} under pressure right now",
+			transform=ax.transAxes, fontsize=9.5, color="#6b7780")
+	return ax
+
+
+def pressure_map_figure(model, cell=0.3):
+	width = model.config["store"]["width"]
+	height = model.config["store"]["height"]
+	nx, ny = math.ceil(width / cell), math.ceil(height / cell)
+	total = np.zeros((ny, nx))
+	count = np.zeros((ny, nx))
+	for client in model.clients:
+		trace = np.array(client.trajectory)
+		i = np.clip((trace[:, 1] / cell).astype(int), 0, nx - 1)
+		j = np.clip((trace[:, 2] / cell).astype(int), 0, ny - 1)
+		np.add.at(total, (j, i), trace[:, 4])
+		np.add.at(count, (j, i), 1)
+	mean = np.divide(total, count, out=np.full_like(total, np.nan), where=count > 0)
+
+	fig, ax = plt.subplots(figsize=(11, 9))
+	draw_store(model.config, ax)
+	mesh = ax.pcolormesh(np.arange(nx + 1) * cell, np.arange(ny + 1) * cell,
+						 np.ma.masked_invalid(mean) * 100, cmap="inferno_r", vmin=0,
+						 vmax=PRESSURE_SCALE * 100, zorder=6)
+	bar = fig.colorbar(mesh, ax=ax, shrink=0.6, pad=0.02)
+	bar.set_label("average pressure: overlap it would take to correct, before correction (cm)")
+	fig.tight_layout()
+	return fig
+
+
+def pressure_figure(model, times, columns=2):
+	from simulation.indicators import parameters_text
+
+	times = list(times)
+	rows = math.ceil(len(times) / columns)
+	columns = min(columns, len(times))
+	fig, axes = plt.subplots(rows, columns, figsize=(8.5 * columns, 7.4 * rows), squeeze=False,
+							 layout="constrained")
+	for ax, time in zip(axes.flat, times):
+		draw_pressure_snapshot(model, time, ax)
+	for ax in axes.flat[len(times):]:
+		ax.axis("off")
+	bar = fig.colorbar(plt.cm.ScalarMappable(norm=plt.Normalize(0, PRESSURE_SCALE * 100),
+											  cmap="inferno_r"),
+						ax=axes, shrink=0.6, pad=0.02)
+	bar.set_label("pressure: overlap it would take to correct, before correction (cm)")
+	fig.suptitle(f"Snapshots of the store, config “{model.config['name']}” (client disc = its "
+				 f"radius, color = pressure it is under right now)", x=0.01, ha="left", fontsize=14,
+				 fontweight="bold", color=TEXT)
+	fig.text(0.01, 0.005, parameters_text(model), fontsize=8, color="#6b7780", va="bottom")
+	return fig
 
 
 def snapshot_figure(model, times, columns=2):

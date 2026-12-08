@@ -1,0 +1,114 @@
+\chapter{Modélisation}
+\label{chap:modelisation}
+
+% Brouillon (R.3, Évan, 14 au 20 déc.), à partir de doc/cdc.md, doc/contact_model.md et
+% doc/repartition.md (sous-étapes 5.1 à 5.3). À relire et compléter : équations plus
+% formelles si besoin, schéma du magasin.
+
+\section{Vue d'ensemble}
+
+Le magasin est un rectangle contenant des murs, des rayons rectangulaires, une entrée,
+une sortie et des caisses, décrits dans un fichier de configuration JSON (voir la
+figure~\ref{fig:layout} pour la configuration de référence).
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\textwidth]{figures/layout.png}
+	\caption{Configuration de référence (\texttt{configs/reference.json}).}
+	\label{fig:layout}
+\end{figure}
+
+Les clients sont des agents (bibliothèque Mesa) représentés par un disque de rayon $r$,
+qui se déplacent
+dans le magasin par petits pas de temps $\Delta t$ : à chaque pas, chaque client calcule la
+direction qu'il souhaite suivre vers son objectif courant, avance, puis sa position est
+corrigée pour respecter les obstacles et les autres clients.
+
+Le scénario complet (configuration de référence) enchaîne pour chaque client les objectifs
+suivants : entrer dans le magasin (un client toutes les $X$ secondes), aller chercher un
+produit en quantité limitée, choisir une caisse et attendre son tour, payer, puis sortir.
+
+\section{Plus court chemin : carte des distances}
+
+Un client suit le plus court chemin qui contourne les obstacles vers son objectif courant,
+en descendant le gradient d'une carte des distances (\texttt{DistanceField}). Cette carte
+est construite une fois par objectif (produit, caisse ou sortie) sur une grille régulière du
+magasin (pas de grille de 0,2 m), par un algorithme de Dijkstra à partir de l'objectif, avec
+un coût de déplacement infini sur les cellules recouvertes par un obstacle. La direction
+voulue par un client en un point quelconque est alors la direction de plus forte pente
+descendante de cette carte, interpolée entre les cellules voisines.
+
+C'est l'algorithme le plus simple qui résout le problème posé (aller au plus court vers un
+point en contournant des obstacles rectangulaires) : une carte de distances construite une
+fois suffit, elle est ensuite réutilisée par tous les clients visant le même objectif, sans
+recalcul par client ni par pas de temps.
+
+\section{Modèle de contact et correction des positions}
+
+Le modèle de contact s'inspire des travaux de Bertrand Maury sur les mouvements de foule
+\cite{maury_crowd} : chaque client avance d'abord comme il le souhaite (sans tenir compte
+des autres clients), puis on corrige les positions pour qu'aucun client ne chevauche un
+autre ni un obstacle.
+
+\paragraph{Contact.} Deux clients sont en contact quand la distance entre leurs centres est
+inférieure à la somme de leurs rayons. L'intensité d'un contact est le chevauchement qu'il
+faudrait corriger : $\max(0,\, r_1 + r_2 - d)$, en mètres, où $d$ est la distance entre les
+centres. La fréquence des contacts est le nombre de fois où une paire de clients passe de
+« écartée » à « en contact ».
+
+\paragraph{Correction.} Pour chaque paire de clients encore trop proches après que chacun a
+avancé, les deux clients sont écartés le long de la droite qui relie leurs centres, chacun de
+la moitié du chevauchement, puis reprojetés hors des murs, rayons et caisses s'ils s'y
+retrouvent. Cette correction est répétée (plusieurs passes par pas de temps, jusqu'à ce
+qu'aucune paire ne chevauche plus, ou qu'une limite de passes soit atteinte) : une seule
+passe ne suffit pas dès que plus de deux clients sont en contact en même temps, car écarter
+une paire peut en recréer une autre. Les passes répétées approchent la configuration la plus
+proche qui respecte toutes les contraintes à la fois, sans la résoudre exactement comme un
+problème d'optimisation sous contraintes.
+
+Un bruit aléatoire (±3°) est ajouté à chaque pas sur la direction voulue de chaque client :
+sans lui, deux clients lancés exactement l'un vers l'autre dans un couloir se bloquent sans
+jamais dévier, le vecteur qui les sépare étant purement longitudinal (voir
+\texttt{doc/contact\_model.md} pour les solutions écartées).
+
+\section{Profils de client}
+
+Chaque client tire au hasard, à son entrée, un profil parmi plusieurs (pressé, normal,
+prudent), qui fixe son rayon, sa vitesse maximale, son accélération et une valeur de
+« prudence ». Les clients n'ont donc plus tous la même taille ni la même vitesse, contrairement
+à la simplification initiale du modèle de contact (M2).
+
+\section{Évitement anticipé}
+
+Avant la correction de position décrite plus haut, chaque client ajuste légèrement sa
+direction voulue pour anticiper les autres clients qui s'approchent sur sa trajectoire, dans
+un cône devant lui et à une distance de détection fixe (2 m, la même pour tous). L'intensité
+de la correction dépend de la valeur de prudence du profil : un client prudent réagit plus
+fortement qu'un client pressé à une même distance, ce qui différencie leur comportement sans
+leur faire ralentir délibérément (un ralentissement général par prudence a été essayé puis
+abandonné, voir \texttt{doc/validation\_invariants.md}, il provoquait un blocage mutuel
+entre clients prudents. Mettre à l'échelle la distance de détection plutôt que la seule
+intensité a aussi été essayé et abandonné pour la même raison, voir
+\texttt{doc/contact\_model.md}).
+
+\section{Recherche d'un autre chemin en cas de blocage}
+
+Un client dont le trajet vers le produit ne progresse plus (sa distance restante ne diminue
+plus depuis un certain temps, faute de pouvoir avancer dans la foule) recalcule une carte de
+distances vers ce même produit, où le coût de déplacement est augmenté autour de la position
+de chaque client présent à cet instant : tout détour autour de la foule actuelle devient
+alors moins coûteux que d'y rester. Les clients prudents, qui attendent calmement plutôt que
+de forcer le passage, ne font jamais ce choix. Pour les autres, ce recalcul est plafonné à
+quelques tentatives par produit, pour ne pas recalculer sans fin une carte quand aucun
+détour n'aide réellement (voir \texttt{doc/contact\_model.md} pour les cas où cela aide et
+celui, sans alternative géométrique, où cela n'aide pas).
+
+\section{Ressource limitée, caisses et sortie}
+
+Un client qui atteint un produit en prend un exemplaire (le stock diminue d'une unité), sauf
+si le rayon est déjà vide à son approche, auquel cas il abandonne avant d'être arrivé devant
+le rayon (sans quoi tous les clients se figent devant un rayon vide, en attendant que le
+produit réapparaisse). Un client qui a un produit choisit une caisse selon la distance et la
+longueur réelle de sa file, attend son tour (une caisse ne sert qu'un client à la fois),
+paie, puis se dirige vers la sortie. Un client sans produit repart directement vers la
+sortie.

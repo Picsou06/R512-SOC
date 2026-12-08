@@ -25,7 +25,7 @@ def samples(model):
 		velocity = np.zeros((len(trace), 2))
 		if len(trace) > 1:
 			velocity[1:] = np.diff(trace[:, 1:3], axis=0) / np.diff(trace[:, 0])[:, None]
-		for (time, x, y, _), (vx, vy) in zip(trace, velocity):
+		for (time, x, y, *_), (vx, vy) in zip(trace, velocity):
 			by_time.setdefault(round(time, 6), []).append((number, x, y, vx, vy))
 	return by_time
 

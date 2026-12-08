@@ -107,7 +107,9 @@ def indicator_figure(model, window=WINDOW):
 				   linewidth=1.2, label=f"maximum over the last {window:g} s")
 	intensity.plot(t, 100 * mean, color=COLORS["main"], linewidth=1.5,
 				   label=f"mean over the contacts of the last {window:g} s")
-	_style(intensity, "Contact intensity (overlap before correction)", "intensity (cm)")
+	intensity.plot(t, 100 * moving_max(s["max_pressure"], t, window), color=COLORS["third"],
+				   linewidth=1.2, label=f"highest pressure on one client (max over {window:g} s)")
+	_style(intensity, "Contact intensity and pressure (overlap before correction)", "intensity (cm)")
 	intensity.legend(frameon=False, fontsize=8.5, loc="lower center")
 
 	exits = np.diff(np.concatenate([[0.0], s["exited"]]))

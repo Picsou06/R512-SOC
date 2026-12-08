@@ -60,14 +60,14 @@ Entrée progressive, stock, caisses et sortie sont déjà codés. Il reste à le
 | ☒   | 4.3 | Coder les simulations répétées avec plusieurs graines et l'agrégation des résultats                                        | Evan        | 23 au 25 nov. |
 | ☒   | 4.4 | Coder les courbes d'indicateurs, avec axes, unités, légende et paramètres                                                    | Thomas      | 25 au 27 nov. |
 | ☒   | 4.5 | Coder les instantanés du magasin à des instants choisis                                                                       | Clément    | 25 au 26 nov. |
-| ☐   | 4.6 | Lancer toutes les variantes et ranger les résultats et les figures                                                             | Clément    | 27 au 28 nov. |
-| ☐   | 4.7 | Comparer à la référence et rédiger la première réponse à la problématique                                               | Evan        | 28 au 29 nov. |
+| ☒   | 4.6 | Lancer toutes les variantes et ranger les résultats et les figures                                                             | Clément    | 27 au 28 nov. |
+| ☒   | 4.7 | Comparer à la référence et rédiger la première réponse à la problématique                                               | Evan        | 28 au 29 nov. |
 
 ## Validation chiffrée (30 novembre au 6 décembre)
 
 | Fait | N° | Sous-étape                                                                                                | Responsable | Dates                |
 | ---- | --- | ---------------------------------------------------------------------------------------------------------- | ----------- | -------------------- |
-| ☐   | V.1 | Remplir le tableau des unités et des ordres de grandeur à partir de la référence                       | Clément    | 30 nov. au 1er déc. |
+| ☒   | V.1 | Remplir le tableau des unités et des ordres de grandeur à partir de la référence                       | Clément    | 30 nov. au 1er déc. |
 | ☐   | V.2 | Rassembler les courbes de diagramme fondamental de la littérature, avec leurs références                | Clément    | 30 nov. au 2 déc.   |
 | ☒   | V.3 | Mesurer les invariants sur une simulation complète et relever les écarts                                 | Thomas      | 30 nov. au 1er déc. |
 | ☐   | V.4 | Construire le cas de l'allée et tracer le diagramme fondamental face à la littérature                   | Thomas      | 2 au 4 déc.         |
@@ -103,9 +103,9 @@ le jour où elle ne tient plus.
 
 | Fait | N° | Sous-étape                                                                                                        | Responsable | Dates          |
 | ---- | --- | ------------------------------------------------------------------------------------------------------------------ | ----------- | -------------- |
-| ☐   | 5.1 | Évitement anticipé : le client dévie avant le contact quand un autre client est sur sa trajectoire              | Evan        | 7 au 8 déc.   |
+| ☒   | 5.1 | Évitement anticipé : le client dévie avant le contact quand un autre client est sur sa trajectoire              | Evan        | 7 au 8 déc.   |
 | ☑   | 5.2 | Profils de client : taille, vitesse et accélération tirées au hasard selon un profil (pressé, normal, prudent) | Evan        | 8 au 9 déc.   |
-| ☐   | 5.3 | Recherche d'un autre chemin quand le sien est trop encombré, au lieu d'y rester bloqué                           | Evan        | 9 au 11 déc.  |
+| ☒   | 5.3 | Recherche d'un autre chemin quand le sien est trop encombré, au lieu d'y rester bloqué                           | Evan        | 9 au 11 déc.  |
 | ☐   | 5.4 | Rythme d'entrée : varier l'intervalle jusqu'à l'ouverture d'un coup                                              | Thomas      | 7 au 8 déc.   |
 | ☐   | 5.5 | Placement des produits : produits regroupés ou dispersés, liste propre à chaque client                          | Evan        | 11 au 12 déc. |
 | ☐   | 5.6 | Nombre de caisses : étendre le script de variantes aux caisses ouvertes et relever les résultats                 | Clément    | 10 au 11 déc. |
@@ -118,7 +118,7 @@ le jour où elle ne tient plus.
 
 | Fait | N°  | Sous-étape                                                                            | Responsable | Dates          |
 | ---- | ---- | -------------------------------------------------------------------------------------- | ----------- | -------------- |
-| ☐   | R.1  | Préparer le modèle LaTeX, le plan et la bibliographie                                | Clément    | 6 au 12 nov.   |
+| ☒   | R.1  | Préparer le modèle LaTeX, le plan et la bibliographie                                | Clément    | 6 au 12 nov.   |
 | ☐   | R.2  | Rédiger le résumé, l'introduction et le contexte                                    | Clément    | 14 au 16 déc. |
 | ☐   | R.3  | Rédiger la modélisation                                                              | Evan        | 14 au 20 déc. |
 | ☐   | R.4  | Rédiger la discrétisation numérique et l'implémentation                            | Thomas      | 14 au 20 déc. |

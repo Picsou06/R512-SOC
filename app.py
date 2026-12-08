@@ -12,7 +12,7 @@ from mesa.visualization.utils import force_update, update_counter
 
 from simulation.client import MIN_TURN_SPEED, STATES, signed_angle
 from simulation.model import StoreModel
-from simulation.visualization import STATE_COLORS
+from simulation.visualization import PRESSURE_SCALE, STATE_COLORS
 from simulation.web_view import (Frame, collision_boxes_svg, distance_focus_svg, distance_map_svg,
 								 distance_window, hover_targets, store_svg, trajectories_svg, waves_svg)
 
@@ -61,10 +61,17 @@ def _client_svg(client, frame, radius, transition_ms, full_label, labels):
 	x, y = frame.x(client.position[0]), frame.y(client.position[1])
 	color = STATE_COLORS[client.state]
 	heading_x, heading_y = client.heading[0] * radius * 0.85, client.heading[1] * radius * 0.85
+	pressure = min(1.0, client.pressure / PRESSURE_SCALE)
+	if client.in_contact:
+		stroke, stroke_width = "#ff1744", 0.12
+	elif pressure > 0:
+		stroke, stroke_width = "#ff1744", 0.07 + 0.1 * pressure
+	else:
+		stroke, stroke_width = "white", 0.07
 	children = [
 		v.Html(tag="circle", attributes={"r": radius, "fill": color,
-										 "stroke": "#ff1744" if client.in_contact else "white",
-										 "stroke-width": 0.12 if client.in_contact else 0.07}),
+										 "stroke": stroke, "stroke-width": stroke_width,
+										 "stroke-opacity": max(0.5, pressure) if pressure > 0 else 1}),
 		v.Html(tag="line", attributes={"x1": 0, "y1": 0, "x2": round(heading_x, 3),
 									   "y2": round(-heading_y, 3), "stroke": "white",
 									   "stroke-width": 0.09, "stroke-linecap": "round"}),
@@ -263,6 +270,9 @@ def _live_summary(model):
 	stocks = ", ".join(f"{name.replace('_', ' ')} {n}" for name, n in model.stocks.items())
 	lines.append(f"<b>Stock:</b> {stocks}")
 	lines.append(f"<b>Obstacle contacts:</b> {sum(c.contact_count for c in model.clients)}")
+	in_contact = sum(1 for c in present if c.in_client_contact)
+	max_pressure = max((c.pressure for c in present), default=0.0)
+	lines.append(f"<b>Pressure:</b> {in_contact} client(s) in contact, {max_pressure * 100:.0f} cm max")
 	return lines
 
 
@@ -417,6 +427,7 @@ class ClientSnapshot:
 	wait: float
 	in_contact: bool
 	contact_count: int
+	pressure: float
 	field: object
 
 	@property
@@ -437,7 +448,7 @@ def _snapshot(model, order):
 		order.setdefault(client.identifier, len(order))
 	present = [ClientSnapshot(c.identifier, order[c.identifier], c.state, tuple(c.position),
 							  tuple(c.heading), c.profile, c.speed, c.wait, c.in_contact,
-							  c.contact_count, c.field)
+							  c.contact_count, c.pressure, c.field)
 			  for c in model.present_clients]
 	return ModelSnapshot(model.current_time, dict(model.stocks), present)
 

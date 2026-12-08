@@ -5,6 +5,9 @@ from mesa.experimental.continuous_space import ContinuousSpaceAgent
 
 RELEASE_DISTANCE = 0.05
 ARRIVAL_DISTANCE = 0.1
+SHELF_VISIBILITY = 2.0
+PROGRESS_MARGIN = 0.1
+REROUTE_LIMIT = 3
 MIN_TURN_SPEED = 0.3
 HEADING_NOISE = math.radians(3.0)
 
@@ -31,6 +34,7 @@ class Client(ContinuousSpaceAgent):
 		self.steps = list(steps)
 		self.state = None
 		self.field = None
+		self.product = None
 		self.wait = 0.0
 		self.items = 0
 		self.basket = []
@@ -40,7 +44,12 @@ class Client(ContinuousSpaceAgent):
 		self.contact_count = 0
 		self.in_client_contact = False
 		self.client_contact_count = 0
-		self.trajectory = [(model.current_time, *self.position, 0.0)]
+		self.pressure = 0.0
+		self.progress_time = model.current_time
+		self.best_remaining = math.inf
+		self.reroute_count = 0
+		self.total_reroutes = 0
+		self.trajectory = [(model.current_time, *self.position, 0.0, 0.0)]
 		self.log = [(model.current_time, "entered")]
 		self._next_step()
 
@@ -76,11 +85,26 @@ class Client(ContinuousSpaceAgent):
 		elif step["state"] == "to_exit":
 			step = {**step, "field": self.model.exit_field()}
 		self.state = step["state"]
+		self.product = step.get("product")
 		self.log.append((self.model.current_time, self.state))
 		if "field" in step:
 			self.field = step["field"]
+			self.progress_time = self.model.current_time
+			self.best_remaining = math.inf
+			self.reroute_count = 0
 		else:
 			self.wait = step["duration"]
+
+	def _reroute(self):
+		"""Switches to a path that avoids the current crowd around it, once progress toward a
+		product has stalled. Clients that push through crowds (profile caution <= 1) try this,
+		those that wait calmly (caution > 1) never do: they wait in place instead."""
+		if self.profile["caution"] > 1.0 or self.product is None or self.reroute_count >= REROUTE_LIMIT:
+			return False
+		self.field = self.model.reroute_field(self.product, self.model.present_clients)
+		self.reroute_count += 1
+		self.total_reroutes += 1
+		return True
 
 	def step(self):
 		dt = self.model.time_step
@@ -127,6 +151,18 @@ class Client(ContinuousSpaceAgent):
 		remaining = self.field.value(self.position)
 		if gap is not None:
 			remaining = min(remaining, gap)
+		if self.state == "to_product":
+			if remaining <= SHELF_VISIBILITY and self.product is not None \
+					and self.model.stocks[self.product] <= 0:
+				remaining = ARRIVAL_DISTANCE
+			elif remaining < self.best_remaining - PROGRESS_MARGIN:
+				self.best_remaining = remaining
+				self.progress_time = self.model.current_time
+			elif self.model.current_time - self.progress_time > b["reroute_patience"] \
+					and self._reroute():
+				remaining = self.field.value(self.position)
+				self.best_remaining = remaining
+				self.progress_time = self.model.current_time
 		if remaining <= ARRIVAL_DISTANCE:
 			self.speed = 0.0
 			return gap is None

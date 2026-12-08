@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 from simulation.config import load_config
 from simulation.indicators import indicator_figure
 from simulation.model import StoreModel
-from simulation.visualization import show_store, snapshot_figure, speed_figure, trajectory_figure
+from simulation.visualization import (pressure_figure, pressure_map_figure, show_store,
+									  snapshot_figure, speed_figure, trajectory_figure)
 
 
 def checkout_wait(client):
@@ -34,6 +35,10 @@ def main():
 										  "step to this CSV file")
 	parser.add_argument("--snapshots", type=float, nargs="+", metavar="TIME",
 						help="with --simulate, also draw the store at these times (s)")
+	parser.add_argument("--pressure-snapshots", type=float, nargs="+", metavar="TIME",
+						help="with --simulate, also draw the pressure on clients at these times (s)")
+	parser.add_argument("--pressure-map", action="store_true",
+						help="with --simulate, also draw the average pressure by location")
 	args = parser.parse_args()
 
 	if not args.simulate:
@@ -68,6 +73,10 @@ def main():
 			   "_indicators": indicator_figure(model)}
 	if args.snapshots:
 		figures["_snapshots"] = snapshot_figure(model, args.snapshots)
+	if args.pressure_snapshots:
+		figures["_pressure"] = pressure_figure(model, args.pressure_snapshots)
+	if args.pressure_map:
+		figures["_pressure_map"] = pressure_map_figure(model)
 	if args.output:
 		output = Path(args.output)
 		output.parent.mkdir(parents=True, exist_ok=True)

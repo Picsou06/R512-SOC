@@ -1,0 +1,255 @@
+\chapter{Analyse des résultats}
+\label{chap:analyse}
+
+% Brouillon (R.6, Évan, 20 au 24 déc.), à partir de doc/resultats_m3.md et
+% doc/indicateurs.md. Reste à ajouter : la comparaison de la référence aux variantes de
+% M4 (largeur des allées, position de la ressource, nombre de passages — sous-étapes
+% 4.6 et 4.7, pas encore lancées) et le bilan des évolutions de M5.
+
+\section{Choix de la configuration de référence}
+
+La configuration de référence (stock de départ et rythme d'entrée) a été choisie à partir
+d'un balayage sur trois valeurs de stock (×0,5, ×1, ×2) et trois intervalles d'entrée
+(1 s, 1,5 s, 3 s), moyenné sur 2 graines (\texttt{sweep.py}).
+
+\begin{itemize}
+	\item L'intervalle fixe l'intensité du pic d'affluence : le diviser par 1,5 augmente
+	nettement les contacts par client et l'attente en caisse, le multiplier par 2 écrase
+	le pic (file à 3 clients au plus), ce qui ne répond plus à la problématique.
+	\item Le stock fixe la part de clients concernés par la pénurie (de 18~\% à 70~\%
+	d'acheteurs selon le stock, donc de 82~\% à 30~\% de clients repartant sans produit),
+	sans changer autant la forme du pic.
+	\item Un intervalle de 1 s avec un stock doublé ne termine pas en 1200 s simulées : la
+	file de caisse grossit plus vite qu'elle ne se vide, ce qui montre que cet intervalle
+	n'a aucune marge si un autre paramètre change.
+\end{itemize}
+
+Le stock ×1 et l'intervalle 1,5 s sont retenus : ils forment un pic net (jusqu'à 57 clients
+présents à la fois) qui reste dans un ordre de grandeur réaliste pour un magasin de 30 × 24
+m, avec une vraie pénurie (la plupart des clients repartent sans le produit) sans jamais
+traîner ni décrocher, et ce choix reste correct pour les trois stocks testés.
+
+\section{Comportement de la configuration de référence}
+
+Sur la configuration de référence (200 clients, voir chapitre~\ref{chap:validation}), le
+nombre de clients présents atteint un pic de 55 vers 132 s puis diminue (27 vers 250 s), pour
+une densité moyenne de 0,05 client/m\textsuperscript{2} (jusqu'à 2,6 localement). La
+fréquence des contacts varie de 3 à 8 nouveaux contacts par seconde selon le moment de la
+simulation, pour une intensité moyenne de 4 à 7 cm avant correction (le chevauchement que la
+correction empêche, pas le résidu qui subsiste, voir chapitre~\ref{chap:validation}). Le
+débit à la sortie atteint jusqu'à 72 clients par minute au plus fort du pic.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.95\textwidth]{figures/reference_indicators.png}
+	\caption{Indicateurs au cours du temps sur la configuration de référence (graine 1).}
+	\label{fig:reference-indicators}
+\end{figure}
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.95\textwidth]{figures/reference_snapshots.png}
+	\caption{Instantanés du magasin à 30 s, 130 s et 250 s (configuration de référence,
+	graine 1).}
+	\label{fig:reference-snapshots}
+\end{figure}
+
+Aux mêmes instants, la pression que chaque client subit à cet instant précis (l'intensité
+de contact qu'il faudrait corriger, avant correction, voir chapitre~\ref{chap:validation})
+se concentre presque entièrement devant les deux rayons en pénurie et devant la ressource
+limitée, là où plusieurs clients convergent vers un même point de prélèvement
+(figure~\ref{fig:reference-pressure}) : ailleurs dans le magasin, la grande majorité des
+clients (représentés en gris) ne subissent aucune pression à l'instant montré.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.95\textwidth]{figures/reference_pressure.png}
+	\caption{Pression subie par chaque client à 30 s, 130 s et 250 s (configuration de
+	référence, graine 1). Gris : aucune pression à cet instant. Couleur : intensité du
+	chevauchement qu'il faudrait corriger, avant correction.}
+	\label{fig:reference-pressure}
+\end{figure}
+
+En moyennant cette même pression sur toute la durée de la simulation et sur l'ensemble des
+clients, plutôt qu'à quelques instants précis, on retrouve la même géométrie : la pression
+se concentre sur les cases devant les deux rayons en pénurie et devant la ressource limitée,
+alors que le reste des allées, parcouru tout autant mais sans point de convergence, reste
+presque blanc (figure~\ref{fig:reference-pressure-map}).
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.75\textwidth]{figures/reference_pressure_map.png}
+	\caption{Pression moyenne subie par case de 30 cm, sur toute la durée de la simulation
+	(configuration de référence, graine 1). Case blanche : jamais visitée.}
+	\label{fig:reference-pressure-map}
+\end{figure}
+
+\section{Comparaison aux variantes}
+
+Chaque variante ne change qu'un seul paramètre par rapport à la référence, simulée avec
+3 graines (\texttt{compare.py}, \texttt{configs/variants/}, résultats dans
+\texttt{results/m4/}).
+
+\subsection{Nombre de rangées de rayons}
+
+Passer de 1 à 4 rangées de rayons (donc de 0 à 3 allées transversales en plus) fait
+baisser nettement les contacts : 11,4 contacts/client avec 1 rangée, 9,4 pour la
+référence (2 rangées), 9,0 avec 3 rangées, 6,8 avec 4 rangées (figure~\ref{fig:rows}).
+Plus de rangées, c'est plus de chemins possibles pour éviter la foule concentrée dans une
+allée unique : la tendance est nette et régulière.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\textwidth]{figures/shelf_rows_contacts_per_client.png}
+	\caption{Contacts par client selon le nombre de rangées de rayons.}
+	\label{fig:rows}
+\end{figure}
+
+\subsection{Position de la ressource limitée}
+
+C'est le paramètre qui change le plus les contacts, par un facteur presque 2 entre le
+meilleur et le pire cas (figure~\ref{fig:position}) : 7,5 contacts/client si le produit
+est près de l'entrée, 8,7 au centre, 9,4 à la position de référence, 12,1 près de la
+sortie, et 16,8 (presque le double de la référence) tout au fond du magasin. Plus un
+client doit marcher longtemps pour atteindre un produit convoité par tous, plus il croise
+de monde en chemin et plus la foule a le temps de se former avant même d'arriver au
+rayon. Rapprocher le produit en pénurie de l'entrée est, des paramètres testés ici, celui
+qui réduit le plus les contacts.
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\textwidth]{figures/resource_position_contacts_per_client.png}
+	\caption{Contacts par client selon la position de la ressource limitée.}
+	\label{fig:position}
+\end{figure}
+
+\subsection{Largeur des allées : un paramètre qui n'a pas pu être comparé proprement}
+
+Les trois largeurs d'allée prévues (1,5~m, 2,5~m et 3~m, contre 2~m à la référence) ont
+été lancées avec \texttt{compare.py} comme les deux autres paramètres (3 graines, mais
+plafonnées à 600~s simulées au lieu de 3600~s, faute de quoi certaines graines auraient
+tourné plusieurs heures sans jamais se terminer, voir plus bas). Contrairement à la
+référence, où les 3 graines font sortir les 200 clients en 333 à 341~s
+(figure~\ref{fig:aisle-width}), aucune des trois largeurs testées ne s'est montrée aussi
+robuste :
+
+\begin{itemize}
+	\item \textbf{1,5 m} : les 3 graines plafonnent à 600~s sans que tous les clients
+	soient sortis (52, 110 et 42 clients sur 200 selon la graine, soit 34~\% en moyenne).
+	L'allée, plus étroite que le rayon compris entre deux rangées, ne laisse plus assez de
+	place pour que les clients se croisent devant le produit convoité : la file grossit
+	plus vite qu'elle ne se vide. Le mécanisme de recherche d'un autre chemin (5.3, voir
+	plus haut) ne corrige pas ce cas, vérifié par A/B sur la même graine : il n'existe
+	physiquement qu'un seul chemin vers le rayon dans ce couloir, donc rien à trouver de
+	mieux (le nombre de présents y est même légèrement plus élevé avec ce mécanisme actif
+	qu'inactif, le temps de calcul perdu à chercher une alternative qui n'existe pas
+	s'ajoutant sans contrepartie).
+	\item \textbf{2,5 m} : plus mauvais encore, de façon inattendue pour une allée plus
+	large que la référence : les 3 graines plafonnent aussi à 600~s, avec seulement 37,
+	45 et 40 clients sortis sur 200 (20~\% en moyenne). Un relevé détaillé à t=320~s sur
+	l'une des graines montre que 164 des 170 clients présents sont encore à l'état « en
+	route vers le produit », et seulement 6 en caisse, à une vitesse de marche normale
+	(1,24~m/s en moyenne) : ce n'est pas un amas localisé devant un rayon vide (aucun des
+	clients visant un produit épuisé n'est ni immobile ni à moins de 2~m du point de
+	prélèvement), mais un ralentissement global de tout le magasin. La fonction
+	\texttt{relayout} de \texttt{variants.py}, qui élargit l'allée, garde le centre du
+	bloc de rayons fixe : les rayons des deux colonnes extrêmes s'éloignent donc des
+	caisses (dont la position n'est pas recalculée), ce qui allonge la marche de tous les
+	clients et pourrait expliquer ce ralentissement global, sans que cela soit démontré
+	ici de façon certaine.
+	\item \textbf{3 m} : résultat le plus inattendu des trois. Un essai préliminaire à une
+	seule graine, avant le balayage complet, avait semblé montrer un retour à un régime
+	stable (pic puis décroissance complète). Les 3 graines du balayage complet le
+	contredisent : une seule des trois graines sort tous ses clients proprement (200/200
+	en 346,5~s), les deux autres plafonnent elles aussi à 600~s (47 et 132 clients sortis
+	sur 200). Vérifié par A/B sur la graine qui plafonne (mécanisme de recherche d'un
+	autre chemin actif ou désactivé) : les deux donnent la même trajectoire de clients
+	présents, le mécanisme de 5.3 n'y est donc pour rien. L'essai préliminaire à une
+	graine n'était tout simplement pas représentatif : avec une seule graine sur trois qui
+	se comporte bien, il ne pouvait pas être question de conclure à un régime stable à
+	partir de lui seul.
+\end{itemize}
+
+\begin{figure}[h]
+	\centering
+	\includegraphics[width=0.8\textwidth]{figures/aisle_width_contacts_per_client.png}
+	\caption{Contacts par client selon la largeur de l'allée (moyenne et écart-type sur
+	3 graines ; les trois largeurs non nulles n'ont pas toutes terminé en 600~s, voir le
+	texte).}
+	\label{fig:aisle-width}
+\end{figure}
+
+La largeur d'allée n'a donc pas pu être comparée uniformément aux deux autres paramètres :
+aucune des trois valeurs testées (1,5, 2,5 ou 3~m) ne s'est montrée aussi robuste que la
+référence (2~m), à des degrés divers et pour des raisons qui ne sont pas toutes identifiées
+(couloir unique sans alternative pour 1,5~m, ralentissement global plausiblement lié à
+l'allongement de la marche pour 2,5~m, instabilité dépendante de la graine et non expliquée
+pour 3~m). Le nombre de contacts par client de la figure~\ref{fig:aisle-width} doit être lu
+avec cette réserve : pour les graines qui plafonnent à 600~s, c'est une moyenne sur une
+visite inachevée (la plupart des clients encore en magasin n'ont pas fini leurs achats),
+pas sur une visite complète comme pour la référence, ce qui tend à le sous-estimer plutôt
+qu'à le surestimer. Il n'y a donc pas de tendance exploitable à tirer de ce paramètre avec
+les moyens de ce projet : une largeur d'allée différente de celle de la référence,
+testée dans ce magasin et à ce rythme d'entrée, dégrade le système de façon significative
+et parfois imprévisible, sans qu'une hypothèse unique en rende compte entièrement.
+
+\section{Bilan des évolutions (M5)}
+
+\subsection{Profils de client et évitement anticipé (5.1, 5.2)}
+
+Comparée sur les mêmes graines à une version où l'évitement anticipé est désactivé pour
+tout le monde (voir \texttt{doc/contact\_model.md}), la déviation change deux choses en
+sens opposé : plus de contacts par client (8,4 à 11,4 selon le profil, contre 5,9 à 6,8
+sans déviation), mais une pression cumulée (intensité $\times$ durée) bien plus faible
+(76 à 104~cm$\cdot$s contre 107 à 147~cm$\cdot$s, soit environ 30~\% de moins). La
+déviation ne supprime pas le contact (elle n'empêche pas toujours de se croiser), mais
+l'atténue à chaque fois qu'il a lieu : c'est ce que le mécanisme décrit (« le client
+dévie avant le contact »), pas davantage.
+
+Ce même relevé fait apparaître une différenciation entre profils qui ne vient d'aucun
+mécanisme supplémentaire, seulement de la prudence déjà présente dans 5.1 et 5.2 : un
+contact coûte en moyenne 11,1~cm$\cdot$s de pression pour un client pressé, 9,1 pour un
+client normal, 8,7 pour un client prudent. Le client pressé a moins de contacts, mais
+chacun est plus marqué (il force davantage le passage), le client prudent en a plus,
+mais chacun est plus doux (il cède plus facilement la place). C'est la première
+réalisation concrète, chiffrée, de la distinction « certains dépassent, d'autres
+attendent calmement » demandée au départ.
+
+Une observation faite en regardant la simulation en direct a aussi été vérifiée :
+localement, juste devant le rayon en pénurie, les clients ont l'air de seulement se
+pousser. Ce n'est pas un défaut de 5.1 (vérifié sur un cas à deux clients isolés, où la
+trajectoire montre un vrai détour, et statistiquement, un des deux clients a presque
+toujours — 93~\% des cas — une déviation en cours juste avant un nouveau contact) mais
+une conséquence de la largeur du point de prélèvement (0,8~m, voir
+\texttt{PRODUCT\_SPREAD}) : une fois plusieurs clients en file dans l'allée resserrée
+devant ce point, il n'y a plus la place physique de dévier, et seule reste visible la
+correction de position (M2). Élargir ou disperser ce point (sous-étape 5.5, pas encore
+commencée) est la suite logique.
+
+\subsection{Piste écartée puis recherche d'un autre chemin en cas de blocage (5.3)}
+
+Une première idée (un client pressé emprunte un chemin plus long mais moins encombré,
+via un champ de coût plus élevé près des rayons, calculé une fois par objectif) a été
+écartée : un tel champ est statique, et ne peut donc pas réagir à une foule qu'il ne voit
+pas au moment de son calcul — par construction, il ne peut pas rendre un chemin plus long
+\emph{parce que} l'autre est encombré à cet instant précis. Une seconde (différer un
+produit bloqué pour en prendre un autre d'abord) a aussi été écartée : elle ne se
+déclenchait jamais sur la référence (0 fois sur 600 visites, 3 graines) et, de toute
+façon, ne cherchait pas un autre \emph{chemin} vers le même produit, seulement un autre
+produit, ce qui ne correspond pas à l'énoncé de la sous-étape. Les deux ont été
+entièrement annulées plutôt que laissées à moitié fonctionnelles.
+
+Le mécanisme retenu recalcule, au moment du blocage (6~s sans progression), une carte de
+distances vers le même produit où le coût de chaque case est augmenté autour de la
+position de chaque client présent à cet instant : contrairement au champ statique, il
+voit la foule au moment de son calcul, puisqu'il est reconstruit à chaque blocage. Comparé
+par A/B (même configuration, même graine, recalcul activé ou désactivé) sur un scénario de
+forte affluence à la disposition normale (deux allées transversales, donc plusieurs
+chemins réels vers un même rayon), le pic de clients présents baisse (148 contre 160) et
+redescend ensuite (146, 143, 141), alors que sans le recalcul il reste bloqué à 159 pendant
+les 90~s suivantes. Sur l'allée à 1,5~m, où il n'existe physiquement qu'un seul chemin vers
+le rayon, le mécanisme se déclenche mais ne trouve rien de mieux (nombre de présents
+légèrement plus élevé que sans lui) : un plafond de tentatives par produit borne le coût de
+calcul perdu dans ce cas sans empêcher le blocage, qui tient au manque de place et non au
+manque de recherche de chemin. Détails et chiffres complets dans
+\texttt{doc/contact\_model.md}.

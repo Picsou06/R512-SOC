@@ -1,0 +1,42 @@
+\chapter{Introduction}
+
+% Brouillon (R.2, Clément, 14 au 16 déc.), à partir de doc/cdc.md. À relire et compléter
+% (ton, transitions, plan détaillé en fin de chapitre si besoin).
+
+Ce projet simule des clients qui se déplacent dans un magasin lors d'un pic d'affluence,
+par exemple l'ouverture des portes pour un produit en quantité limitée. Les clients
+entrent petit à petit, vont chercher le produit, passent en caisse puis sortent. Ce sont
+des agents (Python, bibliothèque Mesa) qui peuvent entrer en contact les uns avec les
+autres. Le modèle de contact s'inspire des travaux de Bertrand Maury sur les mouvements
+de foule \cite{maury_crowd}.
+
+\section{Problématique}
+
+La problématique, validée par l'enseignant, est la suivante :
+
+\begin{quote}
+	Comment la largeur des allées, la position de la ressource limitée et le nombre de
+	points de passage modifient-ils la fréquence et l'intensité des contacts entre
+	clients lors d'un pic d'affluence, par rapport à une configuration de référence ?
+\end{quote}
+
+L'objectif est de trouver les aménagements du magasin pour lesquels les clients sont le
+plus satisfaits, c'est-à-dire le moins écrasés possible : on cherche à réduire la
+fréquence et l'intensité des contacts entre clients. Chaque aménagement testé est comparé
+à une configuration de référence, choisie et figée après un premier balayage de ses
+paramètres (chapitre~\ref{chap:analyse}).
+
+Une fois cette problématique traitée, d'autres paramètres sont ajoutés pour répondre à des
+questions plus proches de la gestion réelle d'un magasin (rythme d'entrée, placement des
+produits, nombre de caisses, règles d'accès), selon le temps restant une fois la
+problématique traitée et validée.
+
+\section{Plan du rapport}
+
+Le chapitre~\ref{chap:modelisation} présente le modèle retenu : le magasin, le
+déplacement des clients, le modèle de contact et ses évolutions. Les
+chapitres~\ref{chap:discretisation} et~\ref{chap:implementation} décrivent la
+discrétisation numérique et son implémentation. Le chapitre~\ref{chap:validation} valide
+le modèle sur des critères chiffrés (invariants, sensibilité numérique, diagramme
+fondamental). Le chapitre~\ref{chap:analyse} analyse les résultats et répond à la
+problématique.

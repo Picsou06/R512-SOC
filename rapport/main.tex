@@ -1,0 +1,37 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{biblio.bib}
+
+\title{Simulation de foule dans un magasin\\\large Projet R512, BUT Informatique -- IUT Nice Sophia Antipolis}
+\author{Evan \and Thomas \and Clément}
+\date{5 janvier 2027}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\input{sections/resume}
+\input{sections/introduction}
+
+\part*{Développement}
+\input{sections/modelisation}
+\input{sections/discretisation}
+\input{sections/implementation}
+\input{sections/validation}
+\input{sections/analyse}
+
+\input{sections/conclusion}
+
+\printbibliography
+
+\end{document}

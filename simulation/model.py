@@ -20,18 +20,21 @@ SEED = 1
 MAX_SEPARATION_SWEEPS = 20
 SEPARATION_TOLERANCE = 0.001
 LOCAL_RADIUS = 1.0
-AVOIDANCE_RADIUS = 1.5
+AVOIDANCE_RADIUS = 2.0
 AVOIDANCE_ANGLE_COS = 0.5
 AVOIDANCE_GAIN = 0.6
 MAX_AVOIDANCE = 1.0
+REROUTE_RADIUS = 1.0
+REROUTE_PENALTY = 2.0
 # Indicators recorded at every time step (see `_record`). contact_pairs: pairs pushed apart
 # during the step; new_contacts: clients that go from "apart" to "in contact"; intensity:
 # overlap of a pair before correction, in m (total and max over the overlapping pairs);
 # density: clients present / free area; local_density: highest density around a client
-# (clients within LOCAL_RADIUS, itself included, divided by the disc area), in clients/m².
+# (clients within LOCAL_RADIUS, itself included, divided by the disc area), in clients/m²;
+# max_pressure: highest total overlap (sum of a client's own pair intensities), in m.
 SERIES = ("time", "present", "queuing", "exited", "contact_pairs", "new_contacts",
 		  "overlapping_pairs", "total_intensity",
-		  "max_intensity", "density", "local_density")
+		  "max_intensity", "density", "local_density", "max_pressure")
 
 
 class StoreModel(mesa.Model):
@@ -100,7 +103,8 @@ class StoreModel(mesa.Model):
 		start = self._door_point(doors[description["door"]])
 		steps = []
 		for product_id in self._draw_products(description["products"]):
-			steps.append({"state": "to_product", "field": self.product_field(resources[product_id])})
+			steps.append({"state": "to_product", "field": self.product_field(resources[product_id]),
+						  "product": product_id})
 			steps.append({"state": "picking", "duration": self.behavior["pick_time"],
 						  "product": product_id})
 		steps.append({"state": "to_checkout"})
@@ -151,6 +155,20 @@ class StoreModel(mesa.Model):
 
 	def product_field(self, resource):
 		return self._field(("product", resource["id"]), lambda: self._product_goal(resource))
+
+	def reroute_field(self, product_id, present):
+		resource = next(r for r in self.config["resources"] if r["id"] == product_id)
+		ny, nx = self.obstacles.cost.shape
+		xs = (np.arange(nx) + 0.5) * GRID_STEP
+		ys = (np.arange(ny) + 0.5) * GRID_STEP
+		x, y = np.meshgrid(xs, ys)
+		cost = self.obstacles.cost.copy()
+		for client in present:
+			cx, cy = client.position
+			cost += REROUTE_PENALTY * np.clip(1 - np.hypot(x - cx, y - cy) / REROUTE_RADIUS, 0, 1)
+		crowd = Obstacles.__new__(Obstacles)
+		crowd.free, crowd.cost, crowd.direction = self.obstacles.free, cost, self.obstacles.direction
+		return DistanceField(crowd, self._product_goal(resource))
 
 	def _product_goal(self, resource):
 		shelf = next(w for w in self.config["walls"] if w["id"] == resource["shelf"])
@@ -312,7 +330,7 @@ class StoreModel(mesa.Model):
 		self._separate_clients()
 		time = round(self.current_time + self.time_step, 10)
 		for client in active:
-			client.trajectory.append((time, *client.position, client.speed))
+			client.trajectory.append((time, *client.position, client.speed, client.pressure))
 		self.current_time = time
 		self._record()
 		self._admit()
@@ -362,6 +380,7 @@ class StoreModel(mesa.Model):
 			"max_intensity": peak,
 			"density": len(present) / self.free_area(),
 			"local_density": self.local_density(present),
+			"max_pressure": max((c.pressure for c in present), default=0.0),
 		}
 		for key in SERIES:
 			self.series[key].append(values[key])
@@ -377,6 +396,8 @@ class StoreModel(mesa.Model):
 		headings = np.array([_wanted_direction(c) for c in present])
 		states = np.array([c.state for c in present], dtype=object)
 		checkouts = np.array(["" if c.checkout is None else c.checkout for c in present], dtype=object)
+		caution = np.array([c.profile["caution"] for c in present])
+		radius = AVOIDANCE_RADIUS
 
 		offsets = positions[None, :, :] - positions[:, None, :]
 		distances = np.hypot(offsets[..., 0], offsets[..., 1])
@@ -384,15 +405,15 @@ class StoreModel(mesa.Model):
 		ahead = offsets[..., 0] * headings[:, None, 0] + offsets[..., 1] * headings[:, None, 1]
 		side = headings[:, None, 0] * offsets[..., 1] - headings[:, None, 1] * offsets[..., 0]
 
-		valid = (distances < AVOIDANCE_RADIUS) & (ahead > AVOIDANCE_ANGLE_COS * distances)
+		valid = (distances < radius) & (ahead > AVOIDANCE_ANGLE_COS * distances)
 		valid[np.isin(states, ("queuing", "paying", "picking")), :] = False
 		own_queue = ((states == "to_checkout")[:, None] & (checkouts[:, None] == checkouts[None, :])
 					 & (checkouts[:, None] != ""))
 		valid &= ~own_queue
 
-		strength = np.where(valid, (AVOIDANCE_RADIUS - distances) / AVOIDANCE_RADIUS, 0.0)
+		strength = np.where(valid, (radius - distances) / radius, 0.0)
 		signed = np.where(side >= 0, -1.0, 1.0)
-		total = np.clip((strength * signed).sum(axis=1) * AVOIDANCE_GAIN, -MAX_AVOIDANCE, MAX_AVOIDANCE)
+		total = np.clip((strength * signed).sum(axis=1) * AVOIDANCE_GAIN * caution, -MAX_AVOIDANCE, MAX_AVOIDANCE)
 		return dict(zip(present, total))
 
 	def _separate_clients(self):
@@ -405,6 +426,7 @@ class StoreModel(mesa.Model):
 		if len(present) < 2:
 			for client in present:
 				client.in_client_contact = False
+				client.pressure = 0.0
 			return
 		radii = np.array([c.profile["radius"] for c in present])
 		diameters = radii[:, None] + radii[None, :]
@@ -419,6 +441,7 @@ class StoreModel(mesa.Model):
 			if sweep == 0:
 				# Intensity of a contact: the overlap the clients wanted before correction.
 				intensities = [diameters[i, j] - float(distances[i, j]) for i, j in pairs]
+				initial_pairs = pairs
 			touched_pairs.update(pairs)
 			if not pairs:
 				break
@@ -439,12 +462,17 @@ class StoreModel(mesa.Model):
 			residual = diameters[i, j] - float(distances[i, j])
 			self.max_overlap = max(self.max_overlap, residual)
 		new = 0
+		pressure = [0.0] * len(present)
+		for (i, j), intensity in zip(initial_pairs, intensities):
+			pressure[i] += intensity
+			pressure[j] += intensity
 		for index, client in enumerate(present):
 			in_contact = index in touched
 			if in_contact and not client.in_client_contact:
 				client.client_contact_count += 1
 				new += 1
 			client.in_client_contact = in_contact
+			client.pressure = pressure[index]
 		self._step_contacts = (len(touched_pairs), new, len(intensities), sum(intensities),
 							   max(intensities, default=0.0))
 

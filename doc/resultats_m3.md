@@ -66,3 +66,14 @@ La configuration de référence garde le stock et l'intervalle déjà en place
 Ce couple reste correct pour les trois valeurs de stock testées (×0,5, ×1, ×2) : il n'est
 pas sur le fil comme l'intervalle 1 s, qui échoue dès que le stock double. C'est ce qui le
 rend robuste pour la suite (M4, puis M5 si le stock ou le rythme d'entrée sont repris).
+
+## Mise à jour (1er décembre 2026, après le retrait du sens unique de l'allée)
+
+Ce balayage a été fait avec un sens unique forcé dans l'allée `TOILET_PAPER`, retiré depuis
+(voir le blocage qu'il posait et son remplacement dans
+[`validation_invariants.md`](validation_invariants.md)). Sur la configuration actuelle
+(sens unique retiré, évitement différencié par profil, sous-étape 5.1, la recherche d'un
+autre produit en cas de blocage, 5.3, ne s'est finalement jamais déclenchée sur la
+référence, voir [`contact_model.md`](contact_model.md)), la référence (stock ×1,
+intervalle 1,5 s) donne des résultats très proches : 334 à 341 s (contre 352 s), 70 à 76
+acheteurs sur 200. Le choix retenu ci-dessus reste valable.

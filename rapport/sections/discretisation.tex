@@ -1,0 +1,36 @@
+\chapter{Discrétisation numérique}
+\label{chap:discretisation}
+
+% Brouillon (R.4, Thomas, 14 au 20 déc.), à relire et compléter (justifier le choix du pas
+% de temps par un calcul, pas seulement par l'observation empirique de V.5).
+
+\section{Discrétisation en temps}
+
+Le temps avance par pas fixes $\Delta t$ (0,1 s dans la configuration de référence) : à
+chaque pas, la position de chaque client est mise à jour par un schéma d'Euler explicite,
+\[
+	\text{position}_{t+\Delta t} = \text{position}_t + \text{vitesse voulue} \times \Delta t,
+\]
+avant la correction de position décrite au chapitre~\ref{chap:modelisation}. Un pas plus
+petit rapproche la trajectoire voulue du plus court chemin continu, au prix d'un temps de
+calcul plus grand (plus de pas pour une même durée simulée). Un pas trop grand risque de
+faire avancer un client plus loin que le chevauchement que la correction peut rattraper en
+une passe. La sensibilité du modèle au pas de temps (division par 2, par 4) est mesurée à
+l'étape V.5 (voir chapitre~\ref{chap:validation}).
+
+\section{Discrétisation en espace : la carte des distances}
+
+La carte des distances vers un objectif (\texttt{DistanceField}) est calculée sur une grille
+régulière du magasin, de pas 0,2 m, par un algorithme de Dijkstra à partir de l'objectif :
+chaque cellule reçoit la plus courte distance qui l'en sépare en ne traversant aucun
+obstacle, les cellules recouvertes par un obstacle ayant un coût infini. La direction voulue
+par un client en un point quelconque du magasin, qui ne correspond pas forcément au centre
+d'une cellule, est obtenue par interpolation du gradient de cette carte entre les cellules
+voisines.
+
+Cette grille est calculée une seule fois par objectif (un produit, une caisse ouverte ou la
+sortie), au démarrage de la simulation, et partagée par tous les clients qui visent le même
+objectif : aucun recalcul par client ni par pas de temps. Un pas de grille plus fin
+rapprocherait le chemin suivi du plus court chemin exact près des coins des obstacles, au
+prix d'un temps de calcul plus grand (le nombre de cellules croît comme l'inverse du carré du
+pas de grille).

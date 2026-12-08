@@ -1,0 +1,85 @@
+\chapter{Validation}
+\label{chap:validation}
+
+% Brouillon (R.5, Thomas, 20 au 22 déc.), à partir de doc/validation_invariants.md.
+% Restent à ajouter : V.1 (unités et ordres de grandeur), V.2 et V.4 (diagramme
+% fondamental face à la littérature), V.5 (sensibilité au pas de temps et au nombre de
+% clients).
+
+\section{Invariants}
+
+Les invariants du cahier des charges (conservation des clients, conservation du stock,
+règles des caisses, chevauchement entre clients, pénétration dans un obstacle ou sortie du
+magasin) sont contrôlés à chaque pas de temps d'une simulation complète, sur la
+configuration de référence et les quatre configurations de test, chacune sur 3 graines
+(\texttt{check\_invariants.py}).
+
+\begin{table}[h]
+	\centering
+	\begin{tabular}{lccc}
+		\toprule
+		Invariant & Graine 1 & Graine 2 & Graine 3 \\
+		\midrule
+		Clients sortis / au départ & 200 / 200 & 200 / 200 & 200 / 200 \\
+		Durée de la simulation & 340,0 s & 333,7 s & 341,0 s \\
+		Erreurs (conservation, caisses) & 0 & 0 & 0 \\
+		Chevauchement maximal après correction & 1,41 cm & 0,59 cm & 1,12 cm \\
+		Pénétration dans un obstacle & 0 & 0 & 0 \\
+		Sortie du magasin & 0 & 0 & 0 \\
+		\bottomrule
+	\end{tabular}
+	\caption{Invariants sur la configuration de référence, 200 clients par simulation.}
+\end{table}
+
+Les conservations (clients, stock) et les règles des caisses sont respectées exactement.
+Le chevauchement entre clients n'est pas tout à fait nul : la correction par passes
+répétées laisse un résidu de 1 à 2 pas sur plus de 3400 au-dessus de 1 cm selon la
+graine, jamais au-delà de 1,4 cm. Ce résidu ne s'accumule pas, il est corrigé au pas
+suivant. Une version intermédiaire de l'évitement différencié par profil
+(section~\ref{chap:modelisation}) avait fait monter ce résidu jusqu'à 12 cm : le rayon
+de détection y était mis à l'échelle par la prudence du profil, ce qui diluait la force
+de réaction à courte distance (elle vaut $(rayon - distance)/rayon$, donc d'autant plus
+faible que le rayon est grand) au lieu de la renforcer. Revenu à un rayon fixe (seule la
+force de réaction dépend du profil, voir \texttt{doc/contact\_model.md}), le résidu est
+redescendu sous les 2 cm. La pénétration dans un obstacle et la sortie du magasin sont
+exactement nulles.
+
+La quantité de mouvement et l'énergie ne sont pas conservées dans ce modèle : chaque client
+avance de lui-même vers son objectif (il accélère, freine, s'arrête), et la correction des
+positions est une projection géométrique, pas une collision élastique. Ces deux invariants
+ne s'appliquent donc pas.
+
+\section{Sensibilité numérique}
+% TODO (V.5) : refaire la comparaison de M4 avec le pas de temps divisé par 2 et par 4,
+% et avec plus de clients, et vérifier que les conclusions restent les mêmes.
+
+\section{Diagramme fondamental}
+% TODO (V.2, V.4) : construire le cas de l'allée, tracer débit/vitesse en fonction de la
+% densité, et comparer aux courbes de la littérature.
+
+\section{Unités et ordres de grandeur}
+
+\begin{table}[h]
+	\centering
+	\begin{tabular}{llll}
+		\toprule
+		Grandeur & Unité & Attendu (cahier des charges) & Mesuré (référence) \\
+		\midrule
+		Longueurs & m & Allée : 1,5 à 3 m & Magasin 30 $\times$ 24 m, allée 2 m \\
+		Rayon d'un client & m & Environ 0,25 m & 0,22 à 0,28 m selon le profil \\
+		Temps, pas de temps & s & 0,1 s ou moins & 0,1 s \\
+		Vitesse & m/s & Marche : environ 1,3 m/s & 1,0 à 1,7 m/s selon le profil \\
+		Densité & client/m\textsuperscript{2} & De 0 à 5 ou 6 & 0,05 en moyenne, 2,6 au plus localement \\
+		Débit & client/s & Environ 1 par m de largeur & 1,2 au plus (porte de 3 m) \\
+		\bottomrule
+	\end{tabular}
+	\caption{Unités et ordres de grandeur, configuration de référence
+	(\texttt{configs/reference.json}), comparés à ceux attendus (\texttt{doc/cdc.md}).}
+\end{table}
+
+Toutes les grandeurs mesurées restent dans l'ordre de grandeur attendu. Le débit à la
+sortie (1,2 client/s pour une porte de 3 m, soit environ 0,4 client/s par mètre) est un peu
+inférieur au repère « 1 par mètre » du cahier des charges : il s'agit d'une porte de sortie
+large plutôt que d'un passage étroit, où un client met un temps non négligeable à s'écarter
+du précédent même sans y être vraiment gêné, ce qui reste cohérent avec l'ordre de grandeur
+visé plutôt qu'une anomalie.

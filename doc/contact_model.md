@@ -174,3 +174,185 @@ Dans le modèle de Maury, c'est la vitesse projetée qui devrait servir de vites
 client. Ça n'a pas d'effet sur les indicateurs de contact mesurés ici, mais ça comptera pour
 le diagramme fondamental (vitesse en fonction de la densité, tâche V.4) : à traiter à ce
 moment-là.
+
+## Évitement différencié par profil et blocage au rayon (M5, sous-étapes 5.1 et 5.3)
+
+### Problème rencontré : un rayon à sens unique jugé irréaliste
+
+La configuration de référence imposait un sens unique dans l'allée devant `TOILET_PAPER`,
+pour éviter que des clients s'y croisent face à face. Ce choix a été jugé irréaliste (les
+clients d'un vrai magasin ne respectent pas un sens de circulation dans une allée) et
+retiré.
+
+Sans ce sens unique, les clients qui arrivent des deux côtés de l'allée convergent tous
+vers le même point du rayon (un seul point de prélèvement, voir sous-étape 5.5 à venir pour
+un placement dispersé). Une fois le stock épuisé, les clients qui visaient encore ce point
+continuent de s'y presser (leur objectif ne change pas tant qu'ils ne sont pas arrivés), ce
+qui forme un amas qui ne se résorbe pas.
+
+### Solution retenue : abandonner le produit à distance de vue
+
+Un client renonce à un produit dès que le stock passe à zéro, à condition d'être encore à
+plus de 2 m du point de prélèvement (`SHELF_VISIBILITY`, `simulation/client.py`) : il « voit »
+que le rayon est vide avant d'y être collé, et part directement vers la caisse ou la sortie
+au lieu de rester bloqué contre le dernier client servi. En deçà de 2 m, il continue (il est
+trop proche pour faire autrement sans reculer).
+
+### Solution écartée : ralentir les clients prudents à l'approche d'un autre client
+
+Une première tentative pour différencier les profils (sous-étape 5.1) a aussi fait
+ralentir un client quand un autre se trouvait sur sa trajectoire, en plus de le faire
+dévier, et seulement pour le profil prudent. Mesuré sur un diagnostic dédié (nombre de
+clients présents au cours du temps) : la simulation plafonnait à 29 clients présents entre
+380 et 500 s simulées, et seuls 177 clients sur 200 étaient sortis au bout de 600 s (contre
+200 sur 200 vers 340 s sans ce ralentissement). Deux clients prudents qui se ralentissent
+chacun en réaction à l'autre peuvent s'immobiliser mutuellement : plus ils sont lents, plus
+ils restent longtemps dans le rayon de détection l'un de l'autre, ce qui les ralentit
+davantage. Ce mécanisme a été retiré, seule la déviation (ci-dessous) différencie les
+profils.
+
+### Évitement anticipé différencié par profil (sous-étape 5.1)
+
+Avant la correction de position, chaque client ajuste sa direction voulue pour anticiper
+les clients présents dans un cône devant lui, à une distance de détection fixe
+(`AVOIDANCE_RADIUS`, 2 m), proportionnellement à la force de réaction associée à son profil
+(`caution`, de 0,6 pour un client pressé à 1,6 pour un client prudent).
+
+Une première version mettait aussi à l'échelle le rayon de détection par cette même valeur
+de prudence (un client prudent détectait donc de plus loin). Comparé par A/B sur les mêmes
+graines (`configs/reference.json`, 3 graines) :
+
+| Variante                                          | Contacts par client (normal / pressé / prudent) | Chevauchement maximal après correction |
+| -------------------------------------------------- | ------------------------------------------------ | ----------------------------------------- |
+| Rayon fixe, force selon le profil (retenue)       | 8,4 / 9,4 / 11,4                                | 0,6 à 1,4 cm                             |
+| Rayon selon le profil, force selon le profil      | 9,3 / 9,0 / 13,9                                 | jusqu'à 12,1 cm                          |
+
+(une seule simulation par variante, 3 graines agrégées, 200 clients par graine.)
+
+Mettre à l'échelle le rayon de détection aggravait le chevauchement résiduel (un rayon plus
+grand dilue la force de réaction à courte distance, puisqu'elle vaut
+$(rayon - distance) / rayon$) et augmentait les contacts du profil prudent au lieu de les
+réduire. Seule la force de réaction est donc mise à l'échelle par la prudence, pas le rayon
+de détection. Même ainsi, un client prudent garde plus de contacts qu'un client normal ou
+pressé (11,4 contre 8,4 et 9,4) : il est aussi plus lent et plus grand (sous-étape 5.2),
+donc reste plus longtemps dans les zones denses, et ne part jamais chercher un autre
+produit en cas de blocage (ci-dessous), ce qui prolonge encore son exposition.
+
+**La déviation réduit-elle vraiment les contacts ?** Comparée sur les mêmes graines à une
+simulation où la déviation est désactivée pour tout le monde (même physique, seule
+l'anticipation change) :
+
+| Variante                          | Contacts par client (normal / pressé / prudent) | Pression cumulée, intensité × durée (normal / pressé / prudent) |
+| ----------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
+| Déviation activée (retenue)        | 8,4 / 9,4 / 11,4                                  | 76 / 104 / 99 cm·s                                                   |
+| Déviation désactivée               | 5,9 / 6,0 / 6,8                                    | 107 / 139 / 147 cm·s                                                 |
+
+Avec la déviation activée, les clients ont *plus* de contacts (8,4 à 11,4 contre 5,9 à 6,8),
+mais une pression cumulée bien plus faible (76 à 104 cm·s contre 107 à 147 cm·s, environ
+30 % de moins). C'est cohérent avec ce que fait le mécanisme : dévier légèrement avant un
+contact ne l'empêche pas toujours (d'où plus de transitions « écarté » → « en contact », un
+effet que la seule mesure de fréquence des sous-étapes 2.2/2.4 ne distinguait pas), mais
+l'atténue chaque fois qu'il a lieu (d'où moins de pression cumulée). La déviation est donc
+gardée : elle répond à sa description (« le client dévie avant le contact »), au prix d'une
+fréquence de contact plus élevée mais de contacts moins marqués.
+
+Cette mesure donne aussi, sans mécanisme supplémentaire, une différence déjà présente entre
+profils une fois rapportée au nombre de contacts : un contact coûte en moyenne 11,1 cm·s de
+pression pour un client pressé, 9,1 cm·s pour un client normal, 8,7 cm·s pour un client
+prudent. Un client pressé a moins de contacts qu'un prudent, mais chacun est plus marqué (il
+force davantage le passage), un client prudent en a plus mais chacun est plus doux (il cède
+plus facilement la place). C'est une amorce de différenciation « dépasse / attend
+calmement », qui vient de la prudence déjà présente dans 5.1 et 5.2, sans mécanisme de plus.
+
+### Pourquoi la déviation ne se voit pas à l'œil au niveau du rayon en pénurie
+
+Observation faite sur le site en direct (configuration de référence) : juste devant le
+rayon `TOILET_PAPER` / `POKEMON`, les clients ont l'air de seulement se pousser, sans
+jamais dévier. Vérifié, et ce n'est pas un bug de 5.1 :
+
+- Sur un cas à deux clients qui se croisent avec de la place (`configs/tests/head_on.json`),
+  la trajectoire enregistrée montre un détour net (une boucle) avant le croisement : la
+  déviation fonctionne quand il y a où dévier.
+- Sur la référence, juste avant un nouveau contact, l'un des deux clients au moins avait
+  déjà une déviation en cours dans 93 % des cas (angle médian 0,37 rad, soit environ 21°) :
+  le mécanisme se déclenche presque toujours, il ne reste pas inactif.
+- Le point de prélèvement n'est pas un point unique : chaque client vise le point le plus
+  proche sur un segment de 0,8 m de large le long du rayon (`PRODUCT_SPREAD`,
+  `simulation/model.py`). Mais pendant la pénurie, bien plus de clients veulent ce segment
+  à la fois que sa largeur ne peut en accueillir côte à côte (2 à 3 selon leur rayon) : ceux
+  qui arrivent derrière se retrouvent en file contre le dos des premiers, dans une allée de
+  2 m entre deux rayons. La déviation les écarte latéralement de leur voisin, mais le champ
+  de distance vers ce même segment les ramène aussitôt vers le même endroit, et il n'y a
+  physiquement pas la place de passer à côté. Ce qui reste visible, c'est alors la
+  correction de position (M2), qui écarte les disques qui se chevauchent : c'est elle qui
+  ressemble à « se pousser », et c'est le modèle du professeur tel quel (disque qui ne
+  pénètre pas un autre disque, projeté sur le bord en cas de chevauchement), pas une
+  triche.
+- Élargir ce segment (produit plus dispersé le long du rayon) donnerait à la déviation de
+  la place pour agir à cet endroit précis. C'est exactement la sous-étape 5.5 du planning
+  (« placement des produits : regroupés ou dispersés »), pas encore commencée : ne pas
+  l'anticiper ici, seulement noter que c'est la suite logique de cette observation.
+
+### Recherche d'un autre chemin en cas de blocage (sous-étape 5.3)
+
+Une première version (décaler le produit bloqué pour prendre un autre d'abord) a été
+essayée puis abandonnée : elle ne cherchait pas un chemin différent vers le même produit,
+seulement un autre produit, ce qui ne correspond pas à l'énoncé, et elle ne se déclenchait
+de toute façon jamais sur la référence (0 fois sur 600 visites, 3 graines), le blocage
+qu'elle visait étant devenu trop rare après la correction du rayon d'anticipation de 5.1.
+
+Le mécanisme retenu recalcule, au moment du blocage, une carte de distances différente vers
+le même objectif : le coût de déplacement de chaque case de la grille (`simulation/geometry.py`,
+`DistanceField`) est augmenté autour de la position de chaque client présent à cet instant
+(`REROUTE_PENALTY` = 2, sur un rayon `REROUTE_RADIUS` de 1 m, `simulation/model.py`), ce qui
+rend tout détour autour de la foule actuelle moins coûteux que de continuer à travers elle.
+Un client dont le profil est prudent (`caution` > 1) ne fait jamais ce choix : il attend
+calmement. Le nombre de recalculs par produit est plafonné (`REROUTE_LIMIT` = 3,
+`simulation/client.py`) pour ne pas recalculer sans fin une carte quand aucun détour n'aide
+réellement (voir plus bas, allée de 1,5 m).
+
+Contrairement à la tentative écartée pour la sous-étape 4 du cahier des charges (un champ
+unique, statique, calculé une fois par objectif — voir plus bas, « piste non retenue » dans
+le rapport), celui-ci voit la foule au moment où il est recalculé, puisqu'il est reconstruit
+à chaque blocage : c'est ce qui permet de réagir à une foule qu'un champ figé ne peut pas
+voir.
+
+**La foule en a-t-elle moins en pratique ?** Sur la référence (configuration de base), le
+mécanisme ne se déclenche jamais (0 recalcul), comme son prédécesseur, et ne change donc
+rien à la référence (comparé par A/B, les mêmes graines donnent exactement 340,0 s et
+1,41 cm de chevauchement maximal avec ou sans lui). Pour l'observer là où le blocage existe
+vraiment, deux cas ont été comparés par A/B (même configuration, même graine, seul le
+recalcul de chemin activé ou désactivé) :
+
+| Configuration (topologie)                                                                | Nombre de clients présents (avec / sans recalcul), à t=150/180/210/240/270/300 s |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Forte affluence (stock ×2, intervalle ×1), disposition normale à 2 allées transversales   | 113/117, 137/141, **148/160**, 146/159, 143/159, 141/159                           |
+
+(même configuration et même graine, seul le recalcul de chemin activé ou désactivé.)
+
+Sur l'allée à 1,5 m (une seule rangée, pas d'autre chemin vers le rayon), il n'existe pas de
+contrôle à graine identique sans ce mécanisme : la comparaison se fait avec la trajectoire
+mesurée séparément avant qu'il existe (voir chapitre « Analyse des résultats » du rapport,
+largeur des allées). À t=200 s, elle donnait 79 clients présents ; avec le recalcul (plafonné
+à 3 tentatives par produit), elle en donne 91 au même instant, puis continue de croître
+jusqu'à 125 à t=260 s, sans jamais se stabiliser.
+
+Dans la disposition à forte affluence (deux allées transversales, donc plusieurs chemins
+réels vers un même rayon), le recalcul fait baisser le pic de clients présents (148 contre
+160) et surtout fait repartir à la baisse ensuite (146, 143, 141 : la foule se résorbe),
+alors que sans lui le nombre de présents reste bloqué à 159 pendant les 90 s suivantes (un
+palier figé, la même signature de blocage que l'allée à 2,5 m du chapitre M4). C'est une
+vraie réduction de l'engorgement, au prix d'un calcul plus coûteux (environ 700 s de calcul
+machine contre 640 s sur 300 s simulées, pour 353 recalculs de carte au total).
+
+Dans l'allée à 1,5 m, en revanche, il n'y a physiquement qu'un seul chemin vers le rayon (un
+couloir unique entre deux rangées) : le mécanisme se déclenche (241 recalculs à t=260 s) mais
+ne trouve rien de mieux, puisqu'il n'existe pas d'autre chemin vers ce point précis. Le
+nombre de présents y est même légèrement plus élevé que sans lui, le temps passé à
+recalculer une carte qui ne mène nulle part s'ajoutant sans contrepartie. `REROUTE_LIMIT`
+borne ce coût (3 tentatives par produit) sans pour autant résoudre ce cas, qui reste un
+engorgement par manque de place, pas par manque de recherche de chemin.
+
+La sous-étape est donc acquise avec cette réserve honnête : le mécanisme recherche
+réellement un autre chemin (pas un autre produit) et le trouve quand la topologie en offre
+un, mais ne peut rien faire dans un couloir à sens unique sans alternative géométrique.

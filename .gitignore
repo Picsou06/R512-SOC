@@ -3,3 +3,14 @@ __pycache__/
 *.pyc
 outputs/
 CLAUDE.md
+rapport/*.aux
+rapport/*.log
+rapport/*.out
+rapport/*.toc
+rapport/*.bbl
+rapport/*.bcf
+rapport/*.blg
+rapport/*.run.xml
+rapport/*.pdf
+rapport/*.fls
+rapport/*.fdb_latexmk
