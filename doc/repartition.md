@@ -1,7 +1,7 @@
 # Répartition du travail
 
 Découpage de chaque étape du cahier des charges en sous-étapes, avec un responsable et
-des dates. État au 3 novembre 2026.
+des dates. État au 8 décembre 2026.
 
 Ces dates ont une semaine d'avance sur le planning du cahier des charges, pour garder de
 la marge en cas de retard. Les échéances officielles ne changent pas et sont rappelées
@@ -104,7 +104,7 @@ le jour où elle ne tient plus.
 | Fait | N° | Sous-étape                                                                                                        | Responsable | Dates          |
 | ---- | --- | ------------------------------------------------------------------------------------------------------------------ | ----------- | -------------- |
 | ☒   | 5.1 | Évitement anticipé : le client dévie avant le contact quand un autre client est sur sa trajectoire              | Evan        | 7 au 8 déc.   |
-| ☑   | 5.2 | Profils de client : taille, vitesse et accélération tirées au hasard selon un profil (pressé, normal, prudent) | Evan        | 8 au 9 déc.   |
+| ☒   | 5.2 | Profils de client : taille, vitesse et accélération tirées au hasard selon un profil (pressé, normal, prudent) | Evan        | 8 au 9 déc.   |
 | ☒   | 5.3 | Recherche d'un autre chemin quand le sien est trop encombré, au lieu d'y rester bloqué                           | Evan        | 9 au 11 déc.  |
 | ☐   | 5.4 | Rythme d'entrée : varier l'intervalle jusqu'à l'ouverture d'un coup                                              | Thomas      | 7 au 8 déc.   |
 | ☐   | 5.5 | Placement des produits : produits regroupés ou dispersés, liste propre à chaque client                          | Evan        | 11 au 12 déc. |
